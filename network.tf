@@ -8,7 +8,14 @@ resource "random_password" "db_password" {
   special = false
 }
 
+resource "random_string" "suffix" {
+  length  = 4
+  special = false
+  upper   = false
+}
+
 locals {
+  cluster_prefix    = "${var.cluster_name}-${random_string.suffix.result}"
   k3s_cluster_token = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
   k3s_db_password   = var.db_password != "" ? var.db_password : random_password.db_password.result
 }
@@ -20,13 +27,13 @@ resource "tls_private_key" "cluster_ssh" {
 }
 
 resource "hcloud_ssh_key" "main" {
-  name       = "${var.cluster_name}-ssh-key"
+  name       = "${local.cluster_prefix}-ssh-key"
   public_key = var.ssh_public_key != "" ? var.ssh_public_key : tls_private_key.cluster_ssh[0].public_key_openssh
 }
 
 # Private Network & Subnet
 resource "hcloud_network" "k3s_net" {
-  name     = "${var.cluster_name}-net"
+  name     = "${local.cluster_prefix}-net"
   ip_range = var.network_cidr
 }
 
@@ -39,7 +46,7 @@ resource "hcloud_network_subnet" "k3s_subnet" {
 
 # Firewall Security Rules
 resource "hcloud_firewall" "k3s_fw" {
-  name = "${var.cluster_name}-fw"
+  name = "${local.cluster_prefix}-fw"
 
   # SSH Access
   rule {

@@ -1,5 +1,5 @@
 resource "hcloud_volume" "datastore_vol" {
-  name      = "${var.cluster_name}-db-vol"
+  name      = "${local.cluster_prefix}-db-vol"
   size      = var.datastore_volume_size
   location  = var.location
   format    = "ext4"
@@ -7,7 +7,7 @@ resource "hcloud_volume" "datastore_vol" {
 }
 
 resource "hcloud_server" "datastore" {
-  name         = "${var.cluster_name}-datastore"
+  name         = "${local.cluster_prefix}-datastore"
   server_type  = var.datastore_type
   image        = "ubuntu-24.04"
   location     = var.location

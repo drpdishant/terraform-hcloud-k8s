@@ -1,6 +1,6 @@
 # Hetzner Cloud Load Balancer for Kubernetes API Server Endpoint
 resource "hcloud_load_balancer" "k3s_lb" {
-  name               = "${var.cluster_name}-lb"
+  name               = "${local.cluster_prefix}-lb"
   load_balancer_type = "lb11"
   location           = var.location
 }
@@ -28,7 +28,7 @@ resource "hcloud_load_balancer_service" "k3s_lb_api" {
 # Control Plane Server Instance(s)
 resource "hcloud_server" "k3s_server" {
   count        = var.server_count
-  name         = "${var.cluster_name}-server-${count.index + 1}"
+  name         = "${local.cluster_prefix}-server-${count.index + 1}"
   server_type  = var.server_type
   image        = "ubuntu-24.04"
   location     = var.location
