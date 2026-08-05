@@ -1,6 +1,15 @@
 terraform {
   required_version = ">= 1.5.0"
 
+  # HCP Terraform / Terraform Cloud Backend (Uncomment and set your organization & workspace)
+  # cloud {
+  #   organization = "your-hcp-organization"
+  #
+  #   workspaces {
+  #     name = "lab-infra"
+  #   }
+  # }
+
   required_providers {
     hcloud = {
       source  = "hetznercloud/hcloud"

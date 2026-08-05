@@ -96,6 +96,67 @@ After `terraform apply` completes:
    kubectl get nodes
    ```
 
+## Configuring with HCP Terraform (Terraform Cloud)
+
+You can manage this infrastructure remotely using **HCP Terraform** (formerly Terraform Cloud) using either CLI-driven, VCS-driven, or API-driven workflows.
+
+### Step 1: Create an HCP Terraform Workspace
+1. Sign in to [HCP Terraform](https://app.terraform.io/).
+2. Create or select an **Organization** (e.g. `your-organization`).
+3. Create a new **Workspace**:
+   - Choose **CLI-driven** (runs via local CLI connected to HCP backend) or **VCS-driven** (connects directly to your GitLab repository `lab-li/lab-infra`).
+   - Name your workspace (e.g. `lab-infra`).
+
+### Step 2: Configure Workspace Variables
+In HCP Terraform, navigate to your workspace **Variables** tab:
+
+1. **Environment Variables**:
+   - Add `TF_VAR_hcloud_token` (or `HCLOUD_TOKEN`) with your Hetzner Cloud API token.
+   - Mark the variable as **Sensitive**.
+
+2. **Terraform Variables** (Optional Overrides):
+   - Add keys such as `server_count`, `location`, `server_type`, or `k3s_version` as Terraform variables.
+
+### Step 3: Enable the `cloud` Block in `providers.tf`
+Uncomment and edit the `cloud` block in [`providers.tf`](file:///home/dishantpandya/Projects/lab-infra/providers.tf):
+
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+
+  cloud {
+    organization = "your-hcp-organization"
+
+    workspaces {
+      name = "lab-infra"
+    }
+  }
+  ...
+}
+```
+
+### Step 4: Authenticate & Deploy
+
+#### CLI-Driven Workflow:
+1. Log in to HCP Terraform from your local terminal:
+   ```bash
+   terraform login
+   ```
+2. Re-initialize Terraform to migrate state to HCP Terraform:
+   ```bash
+   terraform init
+   ```
+3. Run remote speculative plan or apply:
+   ```bash
+   terraform plan
+   terraform apply
+   ```
+
+#### VCS-Driven Workflow (GitLab Integration):
+1. Connect your workspace to the GitLab repository (`lab-li/lab-infra`).
+2. Any `git push` or Merge Request to `main` branch will automatically trigger `terraform plan` and `terraform apply` directly inside HCP Terraform runners.
+
+
 ## Upgrades & Rolling Updates
 
 To perform a zero-downtime rolling update (e.g., upgrading k3s version or changing instance type):
