@@ -17,27 +17,22 @@ write_files:
 
       VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${volume_id} || true)
       if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
-        # Fallback to sdb if scsi symlink is missing
         VOL_DEV="/dev/sdb"
       fi
 
       echo "Using volume device: $VOL_DEV"
 
-      # Format if no filesystem present
+      systemctl stop postgresql || true
+
       if ! blkid "$VOL_DEV"; then
         mkfs.ext4 -F "$VOL_DEV"
       fi
 
-      # Stop postgres if running before mounting
-      systemctl stop postgresql || true
-
-      # Mount volume to /var/lib/postgresql
       mkdir -p /var/lib/postgresql
       if ! grep -qs '/var/lib/postgresql' /proc/mounts; then
         mount "$VOL_DEV" /var/lib/postgresql
       fi
 
-      # Add to fstab for persistence
       UUID=$(blkid -s UUID -o value "$VOL_DEV")
       if ! grep -qs "$UUID" /etc/fstab; then
         echo "UUID=$UUID /var/lib/postgresql ext4 defaults,nofail 0 2" >> /etc/fstab
@@ -46,15 +41,23 @@ write_files:
       chown -R postgres:postgres /var/lib/postgresql
       chmod 700 /var/lib/postgresql
 
+      # Initialize cluster on mounted volume if missing
+      PG_VER=$(ls /etc/postgresql/ 2>/dev/null | head -n 1 || echo "16")
+      if [ ! -d "/var/lib/postgresql/$PG_VER/main" ] || [ -z "$(ls -A /var/lib/postgresql/$PG_VER/main 2>/dev/null)" ]; then
+        echo "Initializing new PostgreSQL cluster on mounted volume..."
+        pg_dropcluster "$PG_VER" main || true
+        pg_createcluster "$PG_VER" main
+      fi
+
+      chown -R postgres:postgres /var/lib/postgresql
+
 runcmd:
   - /usr/local/bin/init-postgres-storage.sh
-  - systemctl start postgresql
-  - systemctl enable postgresql
   - |
     exec > /var/log/postgres-cloud-init.log 2>&1
     set -x
 
-    PG_VER=$(ls /etc/postgresql/)
+    PG_VER=$(ls /etc/postgresql/ | head -n 1)
     PG_CONF="/etc/postgresql/$PG_VER/main/postgresql.conf"
     PG_HBA="/etc/postgresql/$PG_VER/main/pg_hba.conf"
 
@@ -67,6 +70,13 @@ runcmd:
     fi
 
     systemctl restart postgresql
+    systemctl enable postgresql
+
+    # Wait until postgresql is ready
+    until sudo -u postgres pg_isready; do
+      echo "Waiting for PostgreSQL service to accept connections..."
+      sleep 2
+    done
 
     # Create k3s user and database if not existing
     sudo -u postgres psql -c "CREATE USER k3s WITH PASSWORD '${db_password}';" || true
