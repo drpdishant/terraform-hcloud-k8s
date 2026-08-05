@@ -17,15 +17,15 @@ variable "cluster_name" {
 }
 
 variable "server_type" {
-  description = "Server type for k3s control plane nodes (e.g., cpx11, cx22, cpx21)"
+  description = "Server type for k3s control plane nodes (e.g., cx22, cpx21)"
   type        = string
-  default     = "cpx11"
+  default     = "cx22"
 }
 
 variable "datastore_type" {
   description = "Server type for the PostgreSQL HA datastore node"
   type        = string
-  default     = "cpx11"
+  default     = "cx22"
 }
 
 variable "server_count" {
