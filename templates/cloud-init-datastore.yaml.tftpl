@@ -51,16 +51,19 @@ runcmd:
   - systemctl start postgresql
   - systemctl enable postgresql
   - |
+    exec > /var/log/postgres-cloud-init.log 2>&1
+    set -x
+
     PG_VER=$(ls /etc/postgresql/)
     PG_CONF="/etc/postgresql/$PG_VER/main/postgresql.conf"
     PG_HBA="/etc/postgresql/$PG_VER/main/pg_hba.conf"
 
     # Listen on all interfaces inside private network
-    sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" "$PG_CONF"
+    sed -i "s/#\?listen_addresses = .*/listen_addresses = '*'/" "$PG_CONF"
     
     # Add authentication rule for private subnet
     if ! grep -qs "${subnet_cidr}" "$PG_HBA"; then
-      echo "host k3s k3s ${subnet_cidr} md5" >> "$PG_HBA"
+      echo "host all all ${subnet_cidr} md5" >> "$PG_HBA"
     fi
 
     systemctl restart postgresql

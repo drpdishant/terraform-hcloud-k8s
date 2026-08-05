@@ -7,6 +7,7 @@ packages:
   - ca-certificates
   - wireguard
   - wireguard-tools
+  - netcat-openbsd
 
 write_files:
   - path: /etc/rancher/k3s/config.yaml
@@ -22,8 +23,11 @@ write_files:
 
 runcmd:
   - |
+    exec > /var/log/k3s-cloud-init.log 2>&1
+    set -x
+
     # Wait until postgresql datastore is reachable on port 5432
-    until nc -z -v -w5 ${db_ip} 5432; do
+    until timeout 3 bash -c "</dev/tcp/${db_ip}/5432" 2>/dev/null || nc -z -w5 ${db_ip} 5432 2>/dev/null; do
       echo "Waiting for PostgreSQL datastore at ${db_ip}:5432..."
       sleep 3
     done
