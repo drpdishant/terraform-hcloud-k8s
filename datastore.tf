@@ -16,7 +16,6 @@ resource "hcloud_server" "datastore" {
 
   network {
     network_id = hcloud_network.k3s_net.id
-    ip         = "10.0.1.10"
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-datastore.yaml.tftpl", {
