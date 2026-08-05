@@ -8,14 +8,12 @@ resource "random_password" "db_password" {
   special = false
 }
 
-resource "random_string" "suffix" {
-  length  = 4
-  special = false
-  upper   = false
+resource "random_id" "cluster_id" {
+  byte_length = 3
 }
 
 locals {
-  cluster_prefix    = "${var.cluster_name}-${random_string.suffix.result}"
+  cluster_prefix    = "${var.cluster_name}-${random_id.cluster_id.hex}"
   k3s_cluster_token = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
   k3s_db_password   = var.db_password != "" ? var.db_password : random_password.db_password.result
 }
