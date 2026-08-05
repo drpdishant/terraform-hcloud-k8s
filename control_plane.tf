@@ -25,10 +25,15 @@ resource "hcloud_load_balancer_service" "k3s_lb_api" {
   }
 }
 
+resource "random_id" "server_id" {
+  count       = var.server_count
+  byte_length = 2
+}
+
 # Control Plane Server Instance(s)
 resource "hcloud_server" "k3s_server" {
   count        = var.server_count
-  name         = "${local.cluster_prefix}-server-${count.index + 1}"
+  name         = "${local.cluster_prefix}-cp-${count.index + 1}-${random_id.server_id[count.index].hex}"
   server_type  = var.server_type
   image        = var.os_image
   location     = var.location

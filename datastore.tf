@@ -6,8 +6,12 @@ resource "hcloud_volume" "datastore_vol" {
   automount = false
 }
 
+resource "random_id" "datastore_id" {
+  byte_length = 2
+}
+
 resource "hcloud_server" "datastore" {
-  name         = "${local.cluster_prefix}-datastore"
+  name         = "${local.cluster_prefix}-db-${random_id.datastore_id.hex}"
   server_type  = var.datastore_type
   image        = var.os_image
   location     = var.location
