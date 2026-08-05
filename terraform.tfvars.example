@@ -3,9 +3,10 @@ hcloud_token = "your-hetzner-cloud-api-token"
 
 # Cluster Configuration
 cluster_name  = "k3s-ha"
-location      = "nbg1"
-server_type   = "cx23"
+location       = "nbg1"
+server_type    = "cx23"
 datastore_type = "cx23"
+os_image       = "ubuntu-24.04"
 
 # Initial number of control plane instances (1 initially, can be scaled up to 3 or 5)
 server_count = 1

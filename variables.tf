@@ -22,6 +22,12 @@ variable "server_type" {
   default     = "cx23"
 }
 
+variable "os_image" {
+  description = "Base OS image for Hetzner Cloud instances (e.g., ubuntu-24.04, debian-12, rocky-9, almalinux-9, or a custom image ID)"
+  type        = string
+  default     = "ubuntu-24.04"
+}
+
 variable "datastore_type" {
   description = "Server type for the PostgreSQL HA datastore node"
   type        = string

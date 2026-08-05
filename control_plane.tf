@@ -30,7 +30,7 @@ resource "hcloud_server" "k3s_server" {
   count        = var.server_count
   name         = "${local.cluster_prefix}-server-${count.index + 1}"
   server_type  = var.server_type
-  image        = "ubuntu-24.04"
+  image        = var.os_image
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k3s_fw.id]

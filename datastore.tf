@@ -9,7 +9,7 @@ resource "hcloud_volume" "datastore_vol" {
 resource "hcloud_server" "datastore" {
   name         = "${local.cluster_prefix}-datastore"
   server_type  = var.datastore_type
-  image        = "ubuntu-24.04"
+  image        = var.os_image
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k3s_fw.id]
