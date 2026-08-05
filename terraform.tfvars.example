@@ -4,8 +4,8 @@ hcloud_token = "your-hetzner-cloud-api-token"
 # Cluster Configuration
 cluster_name  = "k3s-ha"
 location      = "fsn1"
-server_type   = "cx22"
-datastore_type = "cx22"
+server_type   = "cpx21"
+datastore_type = "cpx21"
 
 # Initial number of control plane instances (1 initially, can be scaled up to 3 or 5)
 server_count = 1
