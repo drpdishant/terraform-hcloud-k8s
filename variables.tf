@@ -45,9 +45,9 @@ variable "datastore_volume_size" {
 }
 
 variable "k3s_version" {
-  description = "k3s version release tag to install"
+  description = "k3s release tag (e.g., v1.36.2+k3s1) or update channel (stable, latest)"
   type        = string
-  default     = "v1.30.2+k3s1"
+  default     = "v1.36.2+k3s1"
 }
 
 variable "flannel_backend" {

@@ -13,8 +13,8 @@ server_count = 1
 # Size of persistent volume in GB for PostgreSQL state
 datastore_volume_size = 10
 
-# k3s Version & CNI Overlay
-k3s_version     = "v1.30.2+k3s1"
+# k3s Version & CNI Overlay (e.g. v1.36.2+k3s1, stable, or latest)
+k3s_version     = "v1.36.2+k3s1"
 flannel_backend = "wireguard-native"
 
 # Optional: Provide existing public SSH key. If empty, Terraform generates a new ED25519 keypair.

@@ -29,5 +29,10 @@ runcmd:
     done
 
     # Install k3s server
-    export INSTALL_K3S_VERSION="${k3s_version}"
+    if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then
+      export INSTALL_K3S_CHANNEL="${k3s_version}"
+    else
+      export INSTALL_K3S_VERSION="${k3s_version}"
+    fi
+
     curl -sfL https://get.k3s.io | sh -s - server
