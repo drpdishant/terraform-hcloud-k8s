@@ -41,6 +41,7 @@ resource "hcloud_server" "k3s_server" {
 
   user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
     k3s_version      = var.k3s_version
+    flannel_backend  = var.flannel_backend
     cluster_token    = local.k3s_cluster_token
     db_ip            = tolist(hcloud_server.datastore.network)[0].ip
     db_user          = "k3s"

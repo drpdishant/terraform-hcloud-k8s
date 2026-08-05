@@ -50,6 +50,12 @@ variable "k3s_version" {
   default     = "v1.30.2+k3s1"
 }
 
+variable "flannel_backend" {
+  description = "Flannel CNI backend overlay mode (wireguard-native for NAT bypass & encryption, vxlan, or none)"
+  type        = string
+  default     = "wireguard-native"
+}
+
 variable "network_cidr" {
   description = "CIDR range for the private network"
   type        = string

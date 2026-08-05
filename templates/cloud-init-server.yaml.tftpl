@@ -5,6 +5,8 @@ package_upgrade: true
 packages:
   - curl
   - ca-certificates
+  - wireguard
+  - wireguard-tools
 
 write_files:
   - path: /etc/rancher/k3s/config.yaml
@@ -13,6 +15,7 @@ write_files:
     content: |
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
       token: "${cluster_token}"
+      flannel-backend: "${flannel_backend}"
       tls-san:
         - "${load_balancer_ip}"
       write-kubeconfig-mode: "0644"
