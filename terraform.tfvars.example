@@ -1,0 +1,24 @@
+# Hetzner Cloud API Token (Required)
+hcloud_token = "your-hetzner-cloud-api-token"
+
+# Cluster Configuration
+cluster_name  = "k3s-ha"
+location      = "fsn1"
+server_type   = "cpx11"
+datastore_type = "cpx11"
+
+# Initial number of control plane instances (1 initially, can be scaled up to 3 or 5)
+server_count = 1
+
+# Size of persistent volume in GB for PostgreSQL state
+datastore_volume_size = 10
+
+# k3s Version
+k3s_version = "v1.30.2+k3s1"
+
+# Optional: Provide existing public SSH key. If empty, Terraform generates a new ED25519 keypair.
+# ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
+
+# Optional: Custom cluster join token and DB password. If empty, random strings are generated.
+# cluster_token = "my-secret-cluster-token"
+# db_password   = "my-secure-db-password"

@@ -1,0 +1,80 @@
+resource "random_password" "cluster_token" {
+  length  = 32
+  special = false
+}
+
+resource "random_password" "db_password" {
+  length  = 24
+  special = false
+}
+
+locals {
+  k3s_cluster_token = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
+  k3s_db_password   = var.db_password != "" ? var.db_password : random_password.db_password.result
+}
+
+# SSH Key Management
+resource "tls_private_key" "cluster_ssh" {
+  count     = var.ssh_public_key == "" ? 1 : 0
+  algorithm = "ED25519"
+}
+
+resource "hcloud_ssh_key" "main" {
+  name       = "${var.cluster_name}-ssh-key"
+  public_key = var.ssh_public_key != "" ? var.ssh_public_key : tls_private_key.cluster_ssh[0].public_key_openssh
+}
+
+# Private Network & Subnet
+resource "hcloud_network" "k3s_net" {
+  name     = "${var.cluster_name}-net"
+  ip_range = var.network_cidr
+}
+
+resource "hcloud_network_subnet" "k3s_subnet" {
+  network_id   = hcloud_network.k3s_net.id
+  type         = "cloud"
+  network_zone = "eu-central"
+  ip_range     = var.subnetwork_cidr
+}
+
+# Firewall Security Rules
+resource "hcloud_firewall" "k3s_fw" {
+  name = "${var.cluster_name}-fw"
+
+  # SSH Access
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "22"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # Kubernetes API Access (Port 6443)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "6443"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # Allow all internal traffic within the private network CIDR
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "any"
+    source_ips = [var.network_cidr]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "udp"
+    port       = "any"
+    source_ips = [var.network_cidr]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "icmp"
+    source_ips = [var.network_cidr]
+  }
+}

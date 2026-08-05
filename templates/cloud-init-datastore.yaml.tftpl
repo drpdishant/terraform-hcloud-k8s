@@ -1,0 +1,71 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - postgresql
+  - postgresql-contrib
+  - e2fsprogs
+
+write_files:
+  - path: /usr/local/bin/init-postgres-storage.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      set -euxo pipefail
+
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${volume_id} || true)
+      if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
+        # Fallback to sdb if scsi symlink is missing
+        VOL_DEV="/dev/sdb"
+      fi
+
+      echo "Using volume device: $VOL_DEV"
+
+      # Format if no filesystem present
+      if ! blkid "$VOL_DEV"; then
+        mkfs.ext4 -F "$VOL_DEV"
+      fi
+
+      # Stop postgres if running before mounting
+      systemctl stop postgresql || true
+
+      # Mount volume to /var/lib/postgresql
+      mkdir -p /var/lib/postgresql
+      if ! grep -qs '/var/lib/postgresql' /proc/mounts; then
+        mount "$VOL_DEV" /var/lib/postgresql
+      fi
+
+      # Add to fstab for persistence
+      UUID=$(blkid -s UUID -o value "$VOL_DEV")
+      if ! grep -qs "$UUID" /etc/fstab; then
+        echo "UUID=$UUID /var/lib/postgresql ext4 defaults,nofail 0 2" >> /etc/fstab
+      fi
+
+      chown -R postgres:postgres /var/lib/postgresql
+      chmod 700 /var/lib/postgresql
+
+runcmd:
+  - /usr/local/bin/init-postgres-storage.sh
+  - systemctl start postgresql
+  - systemctl enable postgresql
+  - |
+    PG_VER=$(ls /etc/postgresql/)
+    PG_CONF="/etc/postgresql/$PG_VER/main/postgresql.conf"
+    PG_HBA="/etc/postgresql/$PG_VER/main/pg_hba.conf"
+
+    # Listen on all interfaces inside private network
+    sed -i "s/#listen_addresses = 'localhost'/listen_addresses = '*'/" "$PG_CONF"
+    
+    # Add authentication rule for private subnet
+    if ! grep -qs "${subnet_cidr}" "$PG_HBA"; then
+      echo "host k3s k3s ${subnet_cidr} md5" >> "$PG_HBA"
+    fi
+
+    systemctl restart postgresql
+
+    # Create k3s user and database if not existing
+    sudo -u postgres psql -c "CREATE USER k3s WITH PASSWORD '${db_password}';" || true
+    sudo -u postgres psql -c "CREATE DATABASE k3s OWNER k3s;" || true
+    sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE k3s TO k3s;" || true

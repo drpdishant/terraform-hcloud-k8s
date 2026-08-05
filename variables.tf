@@ -1,0 +1,83 @@
+variable "hcloud_token" {
+  description = "Hetzner Cloud API token"
+  type        = string
+  sensitive   = true
+}
+
+variable "location" {
+  description = "Hetzner Cloud datacenter location (e.g., fsn1, nbg1, hel1)"
+  type        = string
+  default     = "fsn1"
+}
+
+variable "cluster_name" {
+  description = "Name prefix for all resources created in Hetzner Cloud"
+  type        = string
+  default     = "k3s-ha"
+}
+
+variable "server_type" {
+  description = "Server type for k3s control plane nodes (e.g., cpx11, cx22, cpx21)"
+  type        = string
+  default     = "cpx11"
+}
+
+variable "datastore_type" {
+  description = "Server type for the PostgreSQL HA datastore node"
+  type        = string
+  default     = "cpx11"
+}
+
+variable "server_count" {
+  description = "Number of k3s control plane server nodes (initially 1, scalable to 3+)"
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.server_count >= 1
+    error_message = "server_count must be at least 1."
+  }
+}
+
+variable "datastore_volume_size" {
+  description = "Size of the Hetzner Cloud Volume (in GB) for PostgreSQL k3s state persistence"
+  type        = number
+  default     = 10
+}
+
+variable "k3s_version" {
+  description = "k3s version release tag to install"
+  type        = string
+  default     = "v1.30.2+k3s1"
+}
+
+variable "network_cidr" {
+  description = "CIDR range for the private network"
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
+variable "subnetwork_cidr" {
+  description = "CIDR range for the private subnetwork"
+  type        = string
+  default     = "10.0.1.0/24"
+}
+
+variable "ssh_public_key" {
+  description = "Public SSH key for node access. If left empty, a keypair will be generated dynamically."
+  type        = string
+  default     = ""
+}
+
+variable "cluster_token" {
+  description = "Custom secret token used for k3s node joining. If empty, a random token is generated."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "db_password" {
+  description = "Custom password for PostgreSQL k3s database. If empty, a random password is generated."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

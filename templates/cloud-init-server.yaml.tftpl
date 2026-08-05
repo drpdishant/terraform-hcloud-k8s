@@ -1,0 +1,30 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - ca-certificates
+
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    permissions: '0600'
+    owner: root:root
+    content: |
+      datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
+      token: "${cluster_token}"
+      tls-san:
+        - "${load_balancer_ip}"
+      write-kubeconfig-mode: "0644"
+
+runcmd:
+  - |
+    # Wait until postgresql datastore is reachable on port 5432
+    until nc -z -v -w5 ${db_ip} 5432; do
+      echo "Waiting for PostgreSQL datastore at ${db_ip}:5432..."
+      sleep 3
+    done
+
+    # Install k3s server
+    export INSTALL_K3S_VERSION="${k3s_version}"
+    curl -sfL https://get.k3s.io | sh -s - server
