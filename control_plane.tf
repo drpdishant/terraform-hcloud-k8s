@@ -28,6 +28,9 @@ resource "hcloud_load_balancer_service" "k3s_lb_api" {
 resource "random_id" "server_id" {
   count       = var.server_count
   byte_length = 2
+  keepers = {
+    time = timestamp()
+  }
 }
 
 # Control Plane Server Instance(s)

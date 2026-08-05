@@ -8,6 +8,9 @@ resource "hcloud_volume" "datastore_vol" {
 
 resource "random_id" "datastore_id" {
   byte_length = 2
+  keepers = {
+    time = timestamp()
+  }
 }
 
 resource "hcloud_server" "datastore" {
