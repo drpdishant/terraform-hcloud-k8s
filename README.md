@@ -68,7 +68,7 @@ Edit `terraform.tfvars`:
 
 ```hcl
 hcloud_token = "your-hetzner-cloud-api-token"
-location     = "fsn1"
+location     = "nbg1"
 server_count = 1
 ```
 
