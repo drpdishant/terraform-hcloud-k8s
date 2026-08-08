@@ -68,6 +68,13 @@ write_files:
       tls-san:
         - "${load_balancer_ip}"
       write-kubeconfig-mode: "0644"
+  - path: /etc/profile.d/k8s.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      export PATH=$PATH:/var/lib/rancher/${k8s_distro}/bin:/var/run/rancher/${k8s_distro}/bin
+      export KUBECONFIG=/etc/rancher/${k8s_distro}/${k8s_distro}.yaml
+      export CRI_CONFIG_FILE=/var/lib/rancher/${k8s_distro}/agent/etc/crictl.yaml
 
 runcmd:
 %{ if !use_external_db ~}
