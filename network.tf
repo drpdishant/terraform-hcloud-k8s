@@ -1,11 +1,17 @@
 resource "random_password" "cluster_token" {
   length  = 32
   special = false
+  keepers = {
+    k8s_distro = var.k8s_distro
+  }
 }
 
 resource "random_password" "db_password" {
   length  = 24
   special = false
+  keepers = {
+    k8s_distro = var.k8s_distro
+  }
 }
 
 resource "random_id" "cluster_id" {

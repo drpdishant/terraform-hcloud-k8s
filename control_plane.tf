@@ -45,7 +45,8 @@ resource "random_id" "server_id" {
   count       = var.server_count
   byte_length = 2
   keepers = {
-    time = timestamp()
+    time       = timestamp()
+    k8s_distro = var.k8s_distro
   }
 }
 

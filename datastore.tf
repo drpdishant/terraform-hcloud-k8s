@@ -1,6 +1,6 @@
 resource "hcloud_volume" "datastore_vol" {
   count     = local.use_external_datastore ? 1 : 0
-  name      = "${local.cluster_prefix}-db-vol"
+  name      = "${local.cluster_prefix}-${var.k8s_distro}-db-vol"
   size      = var.datastore_volume_size
   location  = var.location
   format    = "ext4"
@@ -11,7 +11,8 @@ resource "random_id" "datastore_id" {
   count       = local.use_external_datastore ? 1 : 0
   byte_length = 2
   keepers = {
-    time = timestamp()
+    time       = timestamp()
+    k8s_distro = var.k8s_distro
   }
 }
 
