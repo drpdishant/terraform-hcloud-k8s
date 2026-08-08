@@ -207,3 +207,92 @@ datastore_mode = "external" # External datastore automatically enforced when ser
 ```
 
 Run `terraform apply`. All nodes will join the HA datastore and load-balance API requests seamlessly.
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5.0 |
+| <a name="requirement_hcloud"></a> [hcloud](#requirement\_hcloud) | ~> 1.45 |
+| <a name="requirement_null"></a> [null](#requirement\_null) | ~> 3.2 |
+| <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.5 |
+| <a name="requirement_tls"></a> [tls](#requirement\_tls) | ~> 4.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| <a name="provider_hcloud"></a> [hcloud](#provider\_hcloud) | 1.68.0 |
+| <a name="provider_null"></a> [null](#provider\_null) | 3.3.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | 3.9.0 |
+| <a name="provider_tls"></a> [tls](#provider\_tls) | 4.3.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [hcloud_firewall.k3s_fw](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/firewall) | resource |
+| [hcloud_load_balancer.k3s_lb](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/load_balancer) | resource |
+| [hcloud_load_balancer_network.k3s_lb_net](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/load_balancer_network) | resource |
+| [hcloud_load_balancer_service.k3s_lb_api](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/load_balancer_service) | resource |
+| [hcloud_load_balancer_service.k3s_lb_rke2_supervisor](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/load_balancer_service) | resource |
+| [hcloud_load_balancer_target.k3s_lb_target](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/load_balancer_target) | resource |
+| [hcloud_network.k3s_net](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/network) | resource |
+| [hcloud_network_subnet.k3s_subnet](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/network_subnet) | resource |
+| [hcloud_server.datastore](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/server) | resource |
+| [hcloud_server.k3s_server](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/server) | resource |
+| [hcloud_ssh_key.main](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/ssh_key) | resource |
+| [hcloud_volume.datastore_vol](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume) | resource |
+| [hcloud_volume.k3s_data_vol](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume) | resource |
+| [hcloud_volume_attachment.datastore_vol_attach](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume_attachment) | resource |
+| [hcloud_volume_attachment.k3s_data_vol_attach](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume_attachment) | resource |
+| [null_resource.k3s_join_info](https://registry.terraform.io/providers/hashicorp/null/latest/docs/resources/resource) | resource |
+| [random_id.cluster_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
+| [random_id.datastore_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
+| [random_id.server_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
+| [random_password.cluster_token](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
+| [random_password.db_password](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) | resource |
+| [tls_private_key.cluster_ssh](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key) | resource |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | Name prefix for all resources created in Hetzner Cloud | `string` | `"k3s-ha"` | no |
+| <a name="input_cluster_token"></a> [cluster\_token](#input\_cluster\_token) | Custom secret token used for k3s node joining. If empty, a random token is generated. | `string` | `""` | no |
+| <a name="input_datastore_mode"></a> [datastore\_mode](#input\_datastore\_mode) | Datastore mode when server\_count = 1 ('embedded' for SQLite, 'external' for PostgreSQL server). Always 'external' for server\_count > 1. | `string` | `"embedded"` | no |
+| <a name="input_datastore_type"></a> [datastore\_type](#input\_datastore\_type) | Server type for the PostgreSQL HA datastore node | `string` | `"cx23"` | no |
+| <a name="input_datastore_volume_size"></a> [datastore\_volume\_size](#input\_datastore\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for PostgreSQL k3s state persistence | `number` | `10` | no |
+| <a name="input_db_password"></a> [db\_password](#input\_db\_password) | Custom password for PostgreSQL k3s database. If empty, a random password is generated. | `string` | `""` | no |
+| <a name="input_flannel_backend"></a> [flannel\_backend](#input\_flannel\_backend) | Flannel CNI backend overlay mode (wireguard-native for NAT bypass & encryption, vxlan, or none) | `string` | `"wireguard-native"` | no |
+| <a name="input_hcloud_token"></a> [hcloud\_token](#input\_hcloud\_token) | Hetzner Cloud API token | `string` | n/a | yes |
+| <a name="input_k3s_data_volume_size"></a> [k3s\_data\_volume\_size](#input\_k3s\_data\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for embedded k3s state persistence (/var/lib/rancher/k3s) when server\_count = 1 | `number` | `10` | no |
+| <a name="input_k3s_version"></a> [k3s\_version](#input\_k3s\_version) | k3s/rke2 release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1) or update channel (stable, latest) | `string` | `"v1.36.2+k3s1"` | no |
+| <a name="input_k8s_distro"></a> [k8s\_distro](#input\_k8s\_distro) | Kubernetes server distribution ('k3s' or 'rke2') | `string` | `"k3s"` | no |
+| <a name="input_location"></a> [location](#input\_location) | Hetzner Cloud datacenter location (e.g., nbg1, fsn1, hel1) | `string` | `"nbg1"` | no |
+| <a name="input_network_cidr"></a> [network\_cidr](#input\_network\_cidr) | CIDR range for the private network | `string` | `"10.0.0.0/16"` | no |
+| <a name="input_os_image"></a> [os\_image](#input\_os\_image) | Base OS image for Hetzner Cloud instances (e.g., ubuntu-24.04, debian-12, rocky-9, almalinux-9, or a custom image ID) | `string` | `"ubuntu-24.04"` | no |
+| <a name="input_server_count"></a> [server\_count](#input\_server\_count) | Number of k3s control plane server nodes (initially 1, scalable to 3+) | `number` | `1` | no |
+| <a name="input_server_type"></a> [server\_type](#input\_server\_type) | Server type for k3s control plane nodes (e.g., cx23, cpx21, cx21) | `string` | `"cx23"` | no |
+| <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Public SSH key for node access. If left empty, a keypair will be generated dynamically. | `string` | `""` | no |
+| <a name="input_subnetwork_cidr"></a> [subnetwork\_cidr](#input\_subnetwork\_cidr) | CIDR range for the private subnetwork | `string` | `"10.0.1.0/24"` | no |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| <a name="output_cluster_token"></a> [cluster\_token](#output\_cluster\_token) | Bootstrap / Cluster join token for adding server or agent nodes |
+| <a name="output_control_plane_servers"></a> [control\_plane\_servers](#output\_control\_plane\_servers) | Control plane server details |
+| <a name="output_datastore_server"></a> [datastore\_server](#output\_datastore\_server) | PostgreSQL HA datastore server details (null if using embedded SQLite datastore) |
+| <a name="output_k3s_agent_join_command"></a> [k3s\_agent\_join\_command](#output\_k3s\_agent\_join\_command) | Full command to join a worker node (agent) to the cluster via Load Balancer |
+| <a name="output_k3s_agent_task_command"></a> [k3s\_agent\_task\_command](#output\_k3s\_agent\_task\_command) | Go-task command format to launch an agent node using Incus |
+| <a name="output_k3s_data_volume"></a> [k3s\_data\_volume](#output\_k3s\_data\_volume) | Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore) |
+| <a name="output_k3s_load_balancer_ip"></a> [k3s\_load\_balancer\_ip](#output\_k3s\_load\_balancer\_ip) | Public IP address of the Hetzner Load Balancer for K8s API server (port 6443) |
+| <a name="output_kubeconfig_command"></a> [kubeconfig\_command](#output\_kubeconfig\_command) | Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP |
+| <a name="output_ssh_private_key"></a> [ssh\_private\_key](#output\_ssh\_private\_key) | Auto-generated private SSH key (if no external public key was provided) |
+<!-- END_TF_DOCS -->
