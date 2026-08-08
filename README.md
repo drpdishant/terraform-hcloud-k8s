@@ -12,48 +12,8 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 ## Architecture Diagram
 
-```mermaid
----
-config:
-  layout: elk
----
-flowchart TD
-    subgraph External["External Network (Public Internet)"]
-        Client["kubectl / CI/CD / Incus Worker"]
-    end
+[![](https://mermaid.ink/img/pako:eNqFVdtu4jAQ_RXLT0UCghNujbSVFuhuK9GWFaiVtkHIJANEGJt1nLa09N93EnPtNTwQ2zNnzpmL80JDFQH1aalUCmSo5CSe-oEkRPCVSo1PQMwDmR9OhHoMZ1wbMuhkFoQk6Xiq-XJGzp8MaMnFfUC3r-QazKPSc3LSS8ciDsmlzA7AFAI6tO7Z0xYxSIN-83QMoRHEIe1Lp93B_0sZpgm5QwzQOx-QUSDfRL8A8yxBt4VKI0TaLEm-RpSJ5onRaWhSDeRkkkjmyPGUHfPYgVm2v3gYyymCbch3FY9IiwsuQ0Tu8tUBpe3TbR0EP3IIAnkyaPdIvVr1jsMeyDlmoeMHbgBzmHGwi31GWaWc_xxWL5AS-RVreORCoJcymESI3nHbAbeVNFqJHhKDXAbib_ZIvvmJuLxWPZYVyktIH_QDirzG1iEsU5czYuWnAi7uQw1IdzSGidIwigCzr1bDTyBdhDy5WZpYZU3TD7kAi-s6XuEAelV4B_AmeUc6O9xg1TH-VmTfZCnsgU7ixABWxQol-9jIllz8LHzIs5PVtqcSM9XQ_9Pdwx8wZBW_VvXcPAV3M5Ak2hqNFijoB2wnA-MkeQJHoUqlIWeEDT8W912b9BGdT3cad-rMdibIrRLpApJ38Lc33dH5Veu8k43sYgxRBBHJSpsp23hZbb9bBJlXifPAtSPisaOxp2egHbT-XOsGcvhh4LfZ_DLc0tol_8S3mR2-n6032bPXDSmVztYXg0Gvn4_kGkfXHndb-ZG9qrBSA80nExx_a4X9vzcrf2Xn7uL1mDXd5Rj1xtiIeTuu92U4MEfreYyD6JDDhsM7APQaG3Fr6Vrgr02tccfKusq7zSZ7vSlEIGmRTnUcUR_vSCjSBegFz5b0JXMOqJkB1ob6-BpxPQ9oIF_RZ8nlX6UWWzet0umM-hMuElylS6wQdGKObbrY7WosBF7TGQvq15o5BvVf6BP13bpXrnk195Q1GhXWrJzWinRF_ZLnumVWbTDG6pVmwz2tvhbpcx6Wlb1K3WVNxirNJvPcZqNIIYqxKa7sBy3_rr3-Byz6IXs?type=png)](https://mermaid.live/edit#pako:eNqFVdtu4jAQ_RXLT0UqBCfcGmkrLdDdVqItK1ArbYOQSQaIMDbrOG1p6b_vJObeW3ggtmfOnDMX55WGKgLq02KxGMhQyXE88QNJiOBLlRqfgJgFMj8cC_UUTrk2pN_OLAhJ0tFE88WUXDwb0JKLh4BuXskNmCelZ-Skm45EHJIrmR2AKQR0YN2zpyVikAb9ZukIQiOIQ1pXTquN_1cyTBNyjxigtz4go0AeRb8E8yJBt4RKI0RaL0m-RpSx5onRaWhSDeRknEjmyNGEHfLYglm2v3gYywmCrcl3FI9IkwsuQ0Tu8OUepc3Tae4FP3AIAnnSb3VJrVLxDsPuyTlkoeNHbgBzmHGwi11GWbmU_xxWK5Ai-RVreOJCoJcymESI3nHbAreUNFqJLhKDXAbir_dIvvmJuLxWXZYVyktID_QjirzB1iEsU5czYqXnAi4eQg1IdziCsdIwjACzr5aDTyBdhDy5XZhYZU3TC7kAi-s6XmEPell4B3CUvAOdbW6w6hh_I7JnshR2QSdxYgCrYoWSXWxkSy5_Fj7k2c5q21WJmWjo_ens4PcYsrJfrXhunoL7KUgSbYyGcxT0AzaTgXGSPIHDUKXSkHPCBh-L-65NeojOJ1uNW3VmMxPkTol0Dsk7-LvbzvDiunnRzkZ2PoIogohkpc2Urb2stt9NgswrxHnk2hHxyNHY01PQDlp_rnUNOfgw8HE2vwy3sHbJP_FtZgfvZ-soe_a6IcXi-eqy3-_28pFc4eja404zP7JXFVaqr_l4jONvrbD_d2alr-zcbbwus6bbHKPeGBsxb8fVrgx75mg9i3EQHbLfcHgHgF5hI24sXQv8tak1bltZ13m32WSv1oUIJD2lEx1H1Mc7Ek7pHPScZ0v6mjkH1EwBa0N9fI24ngU0kG_os-Dyr1LzjZtW6WRK_TEXCa7SBVYI2jHHNp1vdzUWAq_pjAX13XqOQf1X-oyrmleqelX3jNXrZdYon1VP6ZL6RVbByarUWa3MKl6VlevVt1P6ksdlJa9cc1mDsXKjwTy3gYAQxdgV1_aLln_Y3v4DRq0hnw)
 
-    subgraph HetznerCloud["Hetzner Cloud Infrastructure (fsn1/nbg1)"]
-        subgraph PublicFacing["Public Load Balancer Layer"]
-            LB["Hetzner Load Balancer\n(TCP 6443)"]
-        end
-
-        subgraph PrivateNet["Private Network (10.0.0.0/16) - Firewall Protected"]
-            subgraph ControlPlaneLayer["Control Plane Layer"]
-                CP1["k3s Server Node 1\n(10.0.1.x)\n[create_before_destroy]"]
-                CP2["(Optional Scale Node 2/3)\n(10.0.1.y)"]
-            end
-
-            subgraph DatastoreLayer["State Persistence Layer (Optional for HA)"]
-                DB["PostgreSQL Datastore\n(10.0.1.10:5432)\n[When datastore_mode=external or server_count > 1]"]
-            end
-        end
-
-        subgraph StorageLayer["Persistent Hetzner Volumes"]
-            VOL_EMBED["Embedded k3s Data Volume\n(10GB ext4 /var/lib/rancher/k3s)\n[When datastore_mode=embedded]"]
-            VOL_DB["PostgreSQL Volume\n(10GB ext4 /var/lib/postgresql)\n[When datastore_mode=external]"]
-        end
-    end
-
-    Client -->|HTTPS 6443| LB
-    LB -->|Internal Traffic 6443| CP1
-    LB -.->|Internal Traffic 6443| CP2
-
-    CP1 -.->|Embedded SQLite State| VOL_EMBED
-    CP1 -->|kine / PostgreSQL Driver| DB
-    CP2 -.->|kine / PostgreSQL Driver| DB
-
-    DB -->|Mount Volume| VOL_DB
-```
 
 ## Datastore Modes
 
