@@ -13,11 +13,11 @@ variable "location" {
 variable "cluster_name" {
   description = "Name prefix for all resources created in Hetzner Cloud"
   type        = string
-  default     = "k3s-ha"
+  default     = "k8s-ha"
 }
 
 variable "server_type" {
-  description = "Server type for k3s control plane nodes (e.g., cx23, cpx21, cx21)"
+  description = "Server type for Kubernetes control plane nodes (e.g., cx23, cpx21, cx21)"
   type        = string
   default     = "cx23"
 }
@@ -35,7 +35,7 @@ variable "datastore_type" {
 }
 
 variable "datastore_mode" {
-  description = "Datastore mode when server_count = 1 ('embedded' for SQLite, 'external' for PostgreSQL server). Always 'external' for server_count > 1."
+  description = "Datastore mode when server_count = 1 ('embedded' for SQLite/etcd, 'external' for PostgreSQL server). Always 'external' for server_count > 1."
   type        = string
   default     = "embedded"
   validation {
@@ -45,7 +45,7 @@ variable "datastore_mode" {
 }
 
 variable "server_count" {
-  description = "Number of k3s control plane server nodes (initially 1, scalable to 3+)"
+  description = "Number of Kubernetes control plane server nodes (initially 1, scalable to 3+)"
   type        = number
   default     = 1
   validation {
@@ -55,13 +55,13 @@ variable "server_count" {
 }
 
 variable "datastore_volume_size" {
-  description = "Size of the Hetzner Cloud Volume (in GB) for PostgreSQL k3s state persistence"
+  description = "Size of the Hetzner Cloud Volume (in GB) for PostgreSQL state persistence"
   type        = number
   default     = 10
 }
 
-variable "k3s_data_volume_size" {
-  description = "Size of the Hetzner Cloud Volume (in GB) for embedded k3s state persistence (/var/lib/rancher/k3s) when server_count = 1"
+variable "k8s_data_volume_size" {
+  description = "Size of the Hetzner Cloud Volume (in GB) for embedded Kubernetes state persistence (/var/lib/rancher) when server_count = 1"
   type        = number
   default     = 10
 }
@@ -76,8 +76,8 @@ variable "k8s_distro" {
   }
 }
 
-variable "k3s_version" {
-  description = "k3s/rke2 release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1) or update channel (stable, latest)"
+variable "k8s_version" {
+  description = "Kubernetes release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1) or update channel (stable, latest)"
   type        = string
   default     = "v1.36.2+k3s1"
 }
@@ -107,14 +107,14 @@ variable "ssh_public_key" {
 }
 
 variable "cluster_token" {
-  description = "Custom secret token used for k3s node joining. If empty, a random token is generated."
+  description = "Custom secret token used for Kubernetes node joining. If empty, a random token is generated."
   type        = string
   default     = ""
   sensitive   = true
 }
 
 variable "db_password" {
-  description = "Custom password for PostgreSQL k3s database. If empty, a random password is generated."
+  description = "Custom password for PostgreSQL database. If empty, a random password is generated."
   type        = string
   default     = ""
   sensitive   = true

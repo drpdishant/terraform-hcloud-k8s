@@ -22,20 +22,20 @@ resource "hcloud_server" "datastore" {
   image        = var.os_image
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.main.id]
-  firewall_ids = [hcloud_firewall.k3s_fw.id]
+  firewall_ids = [hcloud_firewall.k8s_fw.id]
 
   network {
-    network_id = hcloud_network.k3s_net.id
+    network_id = hcloud_network.k8s_net.id
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-datastore.yaml.tftpl", {
     volume_id   = hcloud_volume.datastore_vol[0].id
     subnet_cidr = var.subnetwork_cidr
-    db_password = local.k3s_db_password
+    db_password = local.k8s_db_password
   })
 
   depends_on = [
-    hcloud_network_subnet.k3s_subnet
+    hcloud_network_subnet.k8s_subnet
   ]
 }
 
@@ -46,19 +46,19 @@ resource "hcloud_volume_attachment" "datastore_vol_attach" {
   automount = false
 }
 
-# Dedicated Hetzner Volume for embedded k3s state persistence (/var/lib/rancher/k3s) when server_count = 1
-resource "hcloud_volume" "k3s_data_vol" {
+# Dedicated Hetzner Volume for embedded Kubernetes state persistence (/var/lib/rancher) when server_count = 1
+resource "hcloud_volume" "k8s_data_vol" {
   count     = local.use_external_datastore ? 0 : 1
-  name      = "${local.cluster_prefix}-k3s-data-vol"
-  size      = var.k3s_data_volume_size
+  name      = "${local.cluster_prefix}-k8s-data-vol"
+  size      = var.k8s_data_volume_size
   location  = var.location
   format    = "ext4"
   automount = false
 }
 
-resource "hcloud_volume_attachment" "k3s_data_vol_attach" {
+resource "hcloud_volume_attachment" "k8s_data_vol_attach" {
   count     = local.use_external_datastore ? 0 : 1
-  volume_id = hcloud_volume.k3s_data_vol[0].id
-  server_id = hcloud_server.k3s_server[0].id
+  volume_id = hcloud_volume.k8s_data_vol[0].id
+  server_id = hcloud_server.k8s_server[0].id
   automount = false
 }

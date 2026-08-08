@@ -12,14 +12,14 @@ packages:
 
 write_files:
 %{ if !use_external_db ~}
-  - path: /usr/local/bin/init-k3s-storage.sh
+  - path: /usr/local/bin/init-k8s-storage.sh
     permissions: '0755'
     owner: root:root
     content: |
       #!/usr/bin/env bash
       set -euxo pipefail
 
-      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k3s_data_volume_id} || true)
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k8s_data_volume_id} || true)
       if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
         VOL_DEV="/dev/sdb"
       fi
@@ -66,7 +66,7 @@ write_files:
 
 runcmd:
 %{ if !use_external_db ~}
-  - /usr/local/bin/init-k3s-storage.sh
+  - /usr/local/bin/init-k8s-storage.sh
 %{ endif ~}
   - |
     exec > /var/log/k8s-cloud-init.log 2>&1
@@ -82,10 +82,10 @@ runcmd:
 
 %{ if k8s_distro == "rke2" ~}
     # Install RKE2 server
-    if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then
-      export INSTALL_RKE2_CHANNEL="${k3s_version}"
+    if [ "${k8s_version}" = "stable" ] || [ "${k8s_version}" = "latest" ]; then
+      export INSTALL_RKE2_CHANNEL="${k8s_version}"
     else
-      export INSTALL_RKE2_VERSION="${k3s_version}"
+      export INSTALL_RKE2_VERSION="${k8s_version}"
     fi
 
     curl -sfL https://get.rke2.io | sh -s -
@@ -93,10 +93,10 @@ runcmd:
     systemctl start rke2-server.service
 %{ else ~}
     # Install k3s server
-    if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then
-      export INSTALL_K3S_CHANNEL="${k3s_version}"
+    if [ "${k8s_version}" = "stable" ] || [ "${k8s_version}" = "latest" ]; then
+      export INSTALL_K3S_CHANNEL="${k8s_version}"
     else
-      export INSTALL_K3S_VERSION="${k3s_version}"
+      export INSTALL_K3S_VERSION="${k8s_version}"
     fi
 
     curl -sfL https://get.k3s.io | sh -s - server

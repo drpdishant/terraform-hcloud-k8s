@@ -14,8 +14,8 @@ resource "random_id" "cluster_id" {
 
 locals {
   cluster_prefix         = "${var.cluster_name}-${random_id.cluster_id.hex}"
-  k3s_cluster_token      = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
-  k3s_db_password        = var.db_password != "" ? var.db_password : random_password.db_password.result
+  k8s_cluster_token      = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
+  k8s_db_password        = var.db_password != "" ? var.db_password : random_password.db_password.result
   use_external_datastore = var.server_count > 1 || var.datastore_mode == "external"
 }
 
@@ -31,20 +31,20 @@ resource "hcloud_ssh_key" "main" {
 }
 
 # Private Network & Subnet
-resource "hcloud_network" "k3s_net" {
+resource "hcloud_network" "k8s_net" {
   name     = "${local.cluster_prefix}-net"
   ip_range = var.network_cidr
 }
 
-resource "hcloud_network_subnet" "k3s_subnet" {
-  network_id   = hcloud_network.k3s_net.id
+resource "hcloud_network_subnet" "k8s_subnet" {
+  network_id   = hcloud_network.k8s_net.id
   type         = "cloud"
   network_zone = "eu-central"
   ip_range     = var.subnetwork_cidr
 }
 
 # Firewall Security Rules
-resource "hcloud_firewall" "k3s_fw" {
+resource "hcloud_firewall" "k8s_fw" {
   name = "${local.cluster_prefix}-fw"
 
   # SSH Access

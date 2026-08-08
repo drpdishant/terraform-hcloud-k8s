@@ -2,7 +2,7 @@
 hcloud_token = "your-hetzner-cloud-api-token"
 
 # Cluster Configuration
-cluster_name  = "k3s-ha"
+cluster_name  = "k8s-ha"
 location       = "nbg1"
 server_type    = "cx23"
 datastore_type = "cx23"
@@ -12,17 +12,17 @@ k8s_distro = "k3s"
 # Initial number of control plane instances (1 initially, can be scaled up to 3 or 5)
 server_count = 1
 
-# Datastore mode when server_count = 1: "embedded" (SQLite, default) or "external" (PostgreSQL)
+# Datastore mode when server_count = 1: "embedded" (SQLite/etcd, default) or "external" (PostgreSQL)
 datastore_mode = "embedded"
 
-# Size of persistent volume in GB for embedded k3s state (/var/lib/rancher/k3s) when server_count = 1
-k3s_data_volume_size = 10
+# Size of persistent volume in GB for embedded Kubernetes state (/var/lib/rancher) when server_count = 1
+k8s_data_volume_size = 10
 
 # Size of persistent volume in GB for PostgreSQL state (when datastore_mode = "external" or server_count > 1)
 datastore_volume_size = 10
 
-# k3s Version & CNI Overlay (e.g. v1.36.2+k3s1, stable, or latest)
-k3s_version     = "v1.36.2+k3s1"
+# Kubernetes Version & CNI Overlay (e.g. v1.36.2+k3s1, v1.30.3+rke2r1, stable, or latest)
+k8s_version     = "v1.36.2+k3s1"
 flannel_backend = "wireguard-native"
 
 # Optional: Provide existing public SSH key. If empty, Terraform generates a new ED25519 keypair.
