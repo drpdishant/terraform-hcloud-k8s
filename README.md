@@ -13,6 +13,10 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 ## Architecture Diagram
 
 ```mermaid
+---
+config:
+  layout: elk
+---
 flowchart TD
     subgraph External["External Network (Public Internet)"]
         Client["kubectl / CI/CD / Incus Worker"]
