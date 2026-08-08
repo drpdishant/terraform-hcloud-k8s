@@ -87,21 +87,33 @@ runcmd:
 
 %{ if k8s_distro == "rke2" ~}
     # Install RKE2 server
-    if [ "${k8s_version}" = "stable" ] || [ "${k8s_version}" = "latest" ]; then
-      export INSTALL_RKE2_CHANNEL="${k8s_version}"
+    VERSION="${k8s_version}"
+    if echo "$VERSION" | grep -q '\+k3s'; then
+      echo "Notice: '$VERSION' is a K3s version tag. Falling back to 'stable' channel for RKE2."
+      VERSION="stable"
+    fi
+
+    if [ "$VERSION" = "stable" ] || [ "$VERSION" = "latest" ]; then
+      export INSTALL_RKE2_CHANNEL="$VERSION"
     else
-      export INSTALL_RKE2_VERSION="${k8s_version}"
+      export INSTALL_RKE2_VERSION="$VERSION"
     fi
 
     curl -sfL https://get.rke2.io | sh -s -
-    systemctl enable rke2-server.service
-    systemctl start rke2-server.service
+    systemctl daemon-reload
+    systemctl enable --now rke2-server.service
 %{ else ~}
     # Install k3s server
-    if [ "${k8s_version}" = "stable" ] || [ "${k8s_version}" = "latest" ]; then
-      export INSTALL_K3S_CHANNEL="${k8s_version}"
+    VERSION="${k8s_version}"
+    if echo "$VERSION" | grep -q '\+rke2'; then
+      echo "Notice: '$VERSION' is an RKE2 version tag. Falling back to 'stable' channel for K3s."
+      VERSION="stable"
+    fi
+
+    if [ "$VERSION" = "stable" ] || [ "$VERSION" = "latest" ]; then
+      export INSTALL_K3S_CHANNEL="$VERSION"
     else
-      export INSTALL_K3S_VERSION="${k8s_version}"
+      export INSTALL_K3S_VERSION="$VERSION"
     fi
 
     curl -sfL https://get.k3s.io | sh -s - server
