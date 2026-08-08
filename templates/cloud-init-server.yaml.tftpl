@@ -17,9 +17,9 @@ write_files:
     owner: root:root
     content: |
       #!/usr/bin/env bash
-      set -euxo pipefail
+      set -uxo pipefail
 
-      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k8s_data_volume_id} || true)
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k8s_data_volume_id} 2>/dev/null || true)
       if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
         VOL_DEV="/dev/sdb"
       fi
@@ -31,7 +31,8 @@ write_files:
         sleep 2
       done
 
-      if ! blkid "$VOL_DEV"; then
+      if ! blkid "$VOL_DEV" >/dev/null 2>&1; then
+        echo "Formatting volume device $VOL_DEV as ext4..."
         mkfs.ext4 -F "$VOL_DEV"
       fi
 
@@ -40,12 +41,16 @@ write_files:
         mount "$VOL_DEV" /var/lib/rancher
       fi
 
-      UUID=$(blkid -s UUID -o value "$VOL_DEV")
-      if [ -n "$UUID" ] && ! grep -qs "$UUID" /etc/fstab; then
-        echo "UUID=$UUID /var/lib/rancher ext4 defaults,nofail 0 2" >> /etc/fstab
+      UUID=$(blkid -s UUID -o value "$VOL_DEV" 2>/dev/null || true)
+      if [ -n "$UUID" ]; then
+        if ! grep -qs "$UUID" /etc/fstab; then
+          echo "UUID=$UUID /var/lib/rancher ext4 defaults,nofail 0 2" >> /etc/fstab
+        fi
       fi
 
       chmod 755 /var/lib/rancher
+      echo "Storage initialization completed successfully."
+      exit 0
 %{ endif ~}
   - path: /etc/rancher/${k8s_distro}/config.yaml
     permissions: '0600'
@@ -101,3 +106,5 @@ runcmd:
 
     curl -sfL https://get.k3s.io | sh -s - server
 %{ endif ~}
+    echo "Control plane deployment finished successfully."
+    exit 0

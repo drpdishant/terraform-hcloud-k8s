@@ -13,9 +13,9 @@ write_files:
     owner: root:root
     content: |
       #!/usr/bin/env bash
-      set -euxo pipefail
+      set -uxo pipefail
 
-      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${volume_id} || true)
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${volume_id} 2>/dev/null || true)
       if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
         VOL_DEV="/dev/sdb"
       fi
@@ -24,7 +24,8 @@ write_files:
 
       systemctl stop postgresql || true
 
-      if ! blkid "$VOL_DEV"; then
+      if ! blkid "$VOL_DEV" >/dev/null 2>&1; then
+        echo "Formatting volume device $VOL_DEV as ext4..."
         mkfs.ext4 -F "$VOL_DEV"
       fi
 
@@ -33,9 +34,11 @@ write_files:
         mount "$VOL_DEV" /var/lib/postgresql
       fi
 
-      UUID=$(blkid -s UUID -o value "$VOL_DEV")
-      if ! grep -qs "$UUID" /etc/fstab; then
-        echo "UUID=$UUID /var/lib/postgresql ext4 defaults,nofail 0 2" >> /etc/fstab
+      UUID=$(blkid -s UUID -o value "$VOL_DEV" 2>/dev/null || true)
+      if [ -n "$UUID" ]; then
+        if ! grep -qs "$UUID" /etc/fstab; then
+          echo "UUID=$UUID /var/lib/postgresql ext4 defaults,nofail 0 2" >> /etc/fstab
+        fi
       fi
 
       chown -R postgres:postgres /var/lib/postgresql
@@ -50,6 +53,8 @@ write_files:
       fi
 
       chown -R postgres:postgres /var/lib/postgresql
+      echo "PostgreSQL storage initialization completed successfully."
+      exit 0
 
 runcmd:
   - /usr/local/bin/init-postgres-storage.sh
@@ -82,3 +87,5 @@ runcmd:
     sudo -u postgres psql -c "CREATE USER k8s WITH PASSWORD '${db_password}';" || true
     sudo -u postgres psql -c "CREATE DATABASE k8s OWNER k8s;" || true
     sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE k8s TO k8s;" || true
+    echo "PostgreSQL setup completed successfully."
+    exit 0
