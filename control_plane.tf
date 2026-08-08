@@ -48,15 +48,16 @@ resource "hcloud_server" "k3s_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
-    k3s_version      = var.k3s_version
-    flannel_backend  = var.flannel_backend
-    cluster_token    = local.k3s_cluster_token
-    use_external_db  = local.use_external_datastore
-    db_ip            = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
-    db_user          = "k3s"
-    db_password      = local.k3s_db_password
-    db_name          = "k3s"
-    load_balancer_ip = hcloud_load_balancer.k3s_lb.ipv4
+    k3s_version        = var.k3s_version
+    flannel_backend    = var.flannel_backend
+    cluster_token      = local.k3s_cluster_token
+    use_external_db    = local.use_external_datastore
+    db_ip              = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
+    db_user            = "k3s"
+    db_password        = local.k3s_db_password
+    db_name            = "k3s"
+    k3s_data_volume_id = local.use_external_datastore ? "" : hcloud_volume.k3s_data_vol[0].id
+    load_balancer_ip   = hcloud_load_balancer.k3s_lb.ipv4
   })
 
   # CRITICAL: Enables seamless zero-downtime rolling updates without state loss

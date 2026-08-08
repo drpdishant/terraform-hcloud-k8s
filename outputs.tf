@@ -23,6 +23,15 @@ output "datastore_server" {
   } : null
 }
 
+output "k3s_data_volume" {
+  description = "Persistent Hetzner Cloud Volume details for embedded k3s data persistence (null if using external datastore)"
+  value = local.use_external_datastore ? null : {
+    name       = hcloud_volume.k3s_data_vol[0].name
+    size       = hcloud_volume.k3s_data_vol[0].size
+    mount_path = "/var/lib/rancher/k3s"
+  }
+}
+
 output "ssh_private_key" {
   description = "Auto-generated private SSH key (if no external public key was provided)"
   value       = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : "Using custom provided SSH public key."

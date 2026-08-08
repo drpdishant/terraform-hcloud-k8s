@@ -60,6 +60,12 @@ variable "datastore_volume_size" {
   default     = 10
 }
 
+variable "k3s_data_volume_size" {
+  description = "Size of the Hetzner Cloud Volume (in GB) for embedded k3s state persistence (/var/lib/rancher/k3s) when server_count = 1"
+  type        = number
+  default     = 10
+}
+
 variable "k3s_version" {
   description = "k3s release tag (e.g., v1.36.2+k3s1) or update channel (stable, latest)"
   type        = string

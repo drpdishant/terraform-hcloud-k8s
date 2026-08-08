@@ -4,8 +4,8 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 ## Features
 
-- **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded SQLite** (`datastore_mode = "embedded"`, default) for single-node efficiency or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
-- **Zero Data Loss Rolling Updates**: Control plane nodes are configured with `lifecycle { create_before_destroy = true }`. When upgrading k3s version, server type, or cloud-init image, Terraform creates a new control plane server, attaches it to the Load Balancer, and then destroys the old instance.
+- **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded SQLite** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher/k3s`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
+- **Zero Data Loss Rolling Updates & Recreations**: Control plane state survives server upgrades, replacements, and node destructions thanks to persistent volume mounting (`/var/lib/rancher/k3s` or external PostgreSQL volume) combined with `lifecycle { create_before_destroy = true }`.
 - **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point (`https://<LB_IP>:6443`) for `kubectl` and node joins.
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
 

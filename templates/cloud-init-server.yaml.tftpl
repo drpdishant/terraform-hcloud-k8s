@@ -8,8 +8,45 @@ packages:
   - wireguard
   - wireguard-tools
   - netcat-openbsd
+  - e2fsprogs
 
 write_files:
+%{ if !use_external_db ~}
+  - path: /usr/local/bin/init-k3s-storage.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      set -euxo pipefail
+
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k3s_data_volume_id} || true)
+      if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
+        VOL_DEV="/dev/sdb"
+      fi
+
+      echo "Using k3s data volume device: $VOL_DEV"
+
+      until [ -b "$VOL_DEV" ]; do
+        echo "Waiting for volume device $VOL_DEV..."
+        sleep 2
+      done
+
+      if ! blkid "$VOL_DEV"; then
+        mkfs.ext4 -F "$VOL_DEV"
+      fi
+
+      mkdir -p /var/lib/rancher/k3s
+      if ! grep -qs '/var/lib/rancher/k3s' /proc/mounts; then
+        mount "$VOL_DEV" /var/lib/rancher/k3s
+      fi
+
+      UUID=$(blkid -s UUID -o value "$VOL_DEV")
+      if [ -n "$UUID" ] && ! grep -qs "$UUID" /etc/fstab; then
+        echo "UUID=$UUID /var/lib/rancher/k3s ext4 defaults,nofail 0 2" >> /etc/fstab
+      fi
+
+      chmod 700 /var/lib/rancher/k3s
+%{ endif ~}
   - path: /etc/rancher/k3s/config.yaml
     permissions: '0600'
     owner: root:root
@@ -24,6 +61,9 @@ write_files:
       write-kubeconfig-mode: "0644"
 
 runcmd:
+%{ if !use_external_db ~}
+  - /usr/local/bin/init-k3s-storage.sh
+%{ endif ~}
   - |
     exec > /var/log/k3s-cloud-init.log 2>&1
     set -x

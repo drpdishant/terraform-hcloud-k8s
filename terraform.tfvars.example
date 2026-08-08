@@ -14,7 +14,10 @@ server_count = 1
 # Datastore mode when server_count = 1: "embedded" (SQLite, default) or "external" (PostgreSQL)
 datastore_mode = "embedded"
 
-# Size of persistent volume in GB for PostgreSQL state
+# Size of persistent volume in GB for embedded k3s state (/var/lib/rancher/k3s) when server_count = 1
+k3s_data_volume_size = 10
+
+# Size of persistent volume in GB for PostgreSQL state (when datastore_mode = "external" or server_count > 1)
 datastore_volume_size = 10
 
 # k3s Version & CNI Overlay (e.g. v1.36.2+k3s1, stable, or latest)

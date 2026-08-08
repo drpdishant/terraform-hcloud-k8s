@@ -45,3 +45,20 @@ resource "hcloud_volume_attachment" "datastore_vol_attach" {
   server_id = hcloud_server.datastore[0].id
   automount = false
 }
+
+# Dedicated Hetzner Volume for embedded k3s state persistence (/var/lib/rancher/k3s) when server_count = 1
+resource "hcloud_volume" "k3s_data_vol" {
+  count     = local.use_external_datastore ? 0 : 1
+  name      = "${local.cluster_prefix}-k3s-data-vol"
+  size      = var.k3s_data_volume_size
+  location  = var.location
+  format    = "ext4"
+  automount = false
+}
+
+resource "hcloud_volume_attachment" "k3s_data_vol_attach" {
+  count     = local.use_external_datastore ? 0 : 1
+  volume_id = hcloud_volume.k3s_data_vol[0].id
+  server_id = hcloud_server.k3s_server[0].id
+  automount = false
+}
