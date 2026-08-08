@@ -54,3 +54,9 @@ output "k3s_agent_join_command" {
   value       = "curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
   sensitive   = true
 }
+
+output "k3s_agent_task_command" {
+  description = "Go-task command format to launch a k3s agent node using Incus"
+  value       = "K3S_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} task incus:k3s-agent-up"
+  sensitive   = true
+}
