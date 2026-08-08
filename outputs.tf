@@ -42,3 +42,15 @@ output "kubeconfig_command" {
   description = "Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP"
   value       = "ssh root@${hcloud_server.k3s_server[0].ipv4_address} 'cat /etc/rancher/k3s/k3s.yaml' | sed 's/127.0.0.1/${hcloud_load_balancer.k3s_lb.ipv4}/g' > ~/.kube/config-k3s-hetzner"
 }
+
+output "cluster_token" {
+  description = "Bootstrap / Cluster join token for adding server or agent nodes"
+  value       = local.k3s_cluster_token
+  sensitive   = true
+}
+
+output "k3s_agent_join_command" {
+  description = "Full command to join a worker node (k3s agent) to the cluster via Load Balancer"
+  value       = "curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
+  sensitive   = true
+}

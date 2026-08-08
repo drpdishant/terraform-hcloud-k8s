@@ -84,3 +84,32 @@ resource "hcloud_load_balancer_target" "k3s_lb_target" {
     hcloud_load_balancer_network.k3s_lb_net
   ]
 }
+
+# Print Bootstrap / Cluster Join Token and full k3s-agent join command
+resource "null_resource" "k3s_join_info" {
+  triggers = {
+    server_id = hcloud_server.k3s_server[0].id
+    lb_ip     = hcloud_load_balancer.k3s_lb.ipv4
+  }
+
+  provisioner "local-exec" {
+    command = <<EOT
+echo ""
+echo "=========================================================================="
+echo "  K3S CLUSTER JOIN & AGENT INFORMATION"
+echo "=========================================================================="
+echo "  Bootstrap / Cluster Join Token:"
+echo "  ${local.k3s_cluster_token}"
+echo ""
+echo "  Full K3s Agent Join Command:"
+echo "  curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
+echo "=========================================================================="
+echo ""
+EOT
+  }
+
+  depends_on = [
+    hcloud_server.k3s_server,
+    hcloud_load_balancer_target.k3s_lb_target
+  ]
+}
