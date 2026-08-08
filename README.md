@@ -62,6 +62,7 @@ terraform apply
 
 Upon successful deployment, Terraform prints a summary block with cluster join information tailored to your selected distribution:
 
+#### K3s Output Example (`k8s_distro = "k3s"`):
 ```text
 ==========================================================================
   K3S CLUSTER JOIN & AGENT INFORMATION
@@ -77,7 +78,21 @@ Upon successful deployment, Terraform prints a summary block with cluster join i
 ==========================================================================
 ```
 
-*(For RKE2, registration uses supervisor port 9345 and outputs `RKE2_URL` / `RKE2_SERVER` commands).*
+#### RKE2 Output Example (`k8s_distro = "rke2"`):
+```text
+==========================================================================
+  RKE2 CLUSTER JOIN & AGENT INFORMATION
+==========================================================================
+  Bootstrap / Cluster Join Token:
+  <cluster_token>
+
+  Full RKE2 Agent Join Command:
+  curl -sfL https://get.rke2.io | RKE2_URL=https://<LB_IP>:9345 RKE2_TOKEN=<TOKEN> sh -s - agent
+
+  Go-Task Incus RKE2 Agent Up Command:
+  RKE2_SERVER=https://<LB_IP>:9345 RKE2_TOKEN=<TOKEN> task incus:rke2-agent-up
+==========================================================================
+```
 
 ### 4. Accessing the Cluster
 
@@ -87,7 +102,7 @@ After `terraform apply` completes:
    ```bash
    eval $(terraform output -raw kubeconfig_command)
    ```
-2. Export your kubeconfig path:
+2. Export your kubeconfig path (`config-k3s-hetzner` or `config-rke2-hetzner` depending on `k8s_distro`):
    ```bash
    export KUBECONFIG=~/.kube/config-k3s-hetzner
    kubectl get nodes
