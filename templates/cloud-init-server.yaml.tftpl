@@ -14,7 +14,9 @@ write_files:
     permissions: '0600'
     owner: root:root
     content: |
+%{ if use_external_db ~}
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
+%{ endif ~}
       token: "${cluster_token}"
       flannel-backend: "${flannel_backend}"
       tls-san:
@@ -26,11 +28,13 @@ runcmd:
     exec > /var/log/k3s-cloud-init.log 2>&1
     set -x
 
+%{ if use_external_db ~}
     # Wait until postgresql datastore is reachable on port 5432
     until timeout 3 bash -c "</dev/tcp/${db_ip}/5432" 2>/dev/null || nc -z -w5 ${db_ip} 5432 2>/dev/null; do
       echo "Waiting for PostgreSQL datastore at ${db_ip}:5432..."
       sleep 3
     done
+%{ endif ~}
 
     # Install k3s server
     if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then

@@ -13,9 +13,10 @@ resource "random_id" "cluster_id" {
 }
 
 locals {
-  cluster_prefix    = "${var.cluster_name}-${random_id.cluster_id.hex}"
-  k3s_cluster_token = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
-  k3s_db_password   = var.db_password != "" ? var.db_password : random_password.db_password.result
+  cluster_prefix         = "${var.cluster_name}-${random_id.cluster_id.hex}"
+  k3s_cluster_token      = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
+  k3s_db_password        = var.db_password != "" ? var.db_password : random_password.db_password.result
+  use_external_datastore = var.server_count > 1 || var.datastore_mode == "external"
 }
 
 # SSH Key Management

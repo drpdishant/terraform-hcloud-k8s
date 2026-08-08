@@ -1,4 +1,5 @@
 resource "hcloud_volume" "datastore_vol" {
+  count     = local.use_external_datastore ? 1 : 0
   name      = "${local.cluster_prefix}-db-vol"
   size      = var.datastore_volume_size
   location  = var.location
@@ -7,6 +8,7 @@ resource "hcloud_volume" "datastore_vol" {
 }
 
 resource "random_id" "datastore_id" {
+  count       = local.use_external_datastore ? 1 : 0
   byte_length = 2
   keepers = {
     time = timestamp()
@@ -14,7 +16,8 @@ resource "random_id" "datastore_id" {
 }
 
 resource "hcloud_server" "datastore" {
-  name         = "${local.cluster_prefix}-db-${random_id.datastore_id.hex}"
+  count        = local.use_external_datastore ? 1 : 0
+  name         = "${local.cluster_prefix}-db-${random_id.datastore_id[0].hex}"
   server_type  = var.datastore_type
   image        = var.os_image
   location     = var.location
@@ -26,7 +29,7 @@ resource "hcloud_server" "datastore" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-datastore.yaml.tftpl", {
-    volume_id   = hcloud_volume.datastore_vol.id
+    volume_id   = hcloud_volume.datastore_vol[0].id
     subnet_cidr = var.subnetwork_cidr
     db_password = local.k3s_db_password
   })
@@ -37,7 +40,8 @@ resource "hcloud_server" "datastore" {
 }
 
 resource "hcloud_volume_attachment" "datastore_vol_attach" {
-  volume_id = hcloud_volume.datastore_vol.id
-  server_id = hcloud_server.datastore.id
+  count     = local.use_external_datastore ? 1 : 0
+  volume_id = hcloud_volume.datastore_vol[0].id
+  server_id = hcloud_server.datastore[0].id
   automount = false
 }

@@ -51,7 +51,8 @@ resource "hcloud_server" "k3s_server" {
     k3s_version      = var.k3s_version
     flannel_backend  = var.flannel_backend
     cluster_token    = local.k3s_cluster_token
-    db_ip            = tolist(hcloud_server.datastore.network)[0].ip
+    use_external_db  = local.use_external_datastore
+    db_ip            = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
     db_user          = "k3s"
     db_password      = local.k3s_db_password
     db_name          = "k3s"

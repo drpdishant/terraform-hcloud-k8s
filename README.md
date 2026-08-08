@@ -4,9 +4,8 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 ## Features
 
-- **Initial 1-Instance HA Setup**: Starts with 1 control plane node (`server_count = 1`), reducing initial compute cost while remaining fully HA-ready.
+- **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded SQLite** (`datastore_mode = "embedded"`, default) for single-node efficiency or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
 - **Zero Data Loss Rolling Updates**: Control plane nodes are configured with `lifecycle { create_before_destroy = true }`. When upgrading k3s version, server type, or cloud-init image, Terraform creates a new control plane server, attaches it to the Load Balancer, and then destroys the old instance.
-- **Persistent HA Datastore**: State (etcd keys & cluster metadata) is stored in a dedicated PostgreSQL datastore backed by a persistent **Hetzner Cloud Volume** (`hcloud_volume`). State survives node destructions and rolling updates.
 - **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point (`https://<LB_IP>:6443`) for `kubectl` and node joins.
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
 

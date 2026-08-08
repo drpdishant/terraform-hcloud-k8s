@@ -34,6 +34,16 @@ variable "datastore_type" {
   default     = "cx23"
 }
 
+variable "datastore_mode" {
+  description = "Datastore mode when server_count = 1 ('embedded' for SQLite, 'external' for PostgreSQL server). Always 'external' for server_count > 1."
+  type        = string
+  default     = "embedded"
+  validation {
+    condition     = contains(["embedded", "external"], var.datastore_mode)
+    error_message = "datastore_mode must be either 'embedded' or 'external'."
+  }
+}
+
 variable "server_count" {
   description = "Number of k3s control plane server nodes (initially 1, scalable to 3+)"
   type        = number

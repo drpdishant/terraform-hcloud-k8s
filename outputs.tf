@@ -15,12 +15,12 @@ output "control_plane_servers" {
 }
 
 output "datastore_server" {
-  description = "PostgreSQL HA datastore server details"
-  value = {
-    name       = hcloud_server.datastore.name
-    public_ip  = hcloud_server.datastore.ipv4_address
-    private_ip = tolist(hcloud_server.datastore.network)[0].ip
-  }
+  description = "PostgreSQL HA datastore server details (null if using embedded SQLite datastore)"
+  value = local.use_external_datastore ? {
+    name       = hcloud_server.datastore[0].name
+    public_ip  = hcloud_server.datastore[0].ipv4_address
+    private_ip = tolist(hcloud_server.datastore[0].network)[0].ip
+  } : null
 }
 
 output "ssh_private_key" {
