@@ -63,6 +63,14 @@ resource "hcloud_firewall" "k3s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
+  # RKE2 Supervisor Access (Port 9345)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "9345"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
   # Allow all internal traffic within the private network CIDR
   rule {
     direction  = "in"

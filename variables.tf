@@ -66,8 +66,18 @@ variable "k3s_data_volume_size" {
   default     = 10
 }
 
+variable "k8s_distro" {
+  description = "Kubernetes server distribution ('k3s' or 'rke2')"
+  type        = string
+  default     = "k3s"
+  validation {
+    condition     = contains(["k3s", "rke2"], var.k8s_distro)
+    error_message = "k8s_distro must be either 'k3s' or 'rke2'."
+  }
+}
+
 variable "k3s_version" {
-  description = "k3s release tag (e.g., v1.36.2+k3s1) or update channel (stable, latest)"
+  description = "k3s/rke2 release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1) or update channel (stable, latest)"
   type        = string
   default     = "v1.36.2+k3s1"
 }

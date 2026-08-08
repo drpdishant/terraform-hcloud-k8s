@@ -25,6 +25,22 @@ resource "hcloud_load_balancer_service" "k3s_lb_api" {
   }
 }
 
+resource "hcloud_load_balancer_service" "k3s_lb_rke2_supervisor" {
+  count            = var.k8s_distro == "rke2" ? 1 : 0
+  load_balancer_id = hcloud_load_balancer.k3s_lb.id
+  protocol         = "tcp"
+  listen_port      = 9345
+  destination_port = 9345
+
+  health_check {
+    protocol = "tcp"
+    port     = 9345
+    interval = 10
+    timeout  = 5
+    retries  = 3
+  }
+}
+
 resource "random_id" "server_id" {
   count       = var.server_count
   byte_length = 2
@@ -48,6 +64,7 @@ resource "hcloud_server" "k3s_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
+    k8s_distro         = var.k8s_distro
     k3s_version        = var.k3s_version
     flannel_backend    = var.flannel_backend
     cluster_token      = local.k3s_cluster_token
@@ -85,27 +102,36 @@ resource "hcloud_load_balancer_target" "k3s_lb_target" {
   ]
 }
 
-# Print Bootstrap / Cluster Join Token and full k3s-agent join command
+# Print Bootstrap / Cluster Join Token and full agent join command
 resource "null_resource" "k3s_join_info" {
   triggers = {
-    server_id = hcloud_server.k3s_server[0].id
-    lb_ip     = hcloud_load_balancer.k3s_lb.ipv4
+    server_id  = hcloud_server.k3s_server[0].id
+    lb_ip      = hcloud_load_balancer.k3s_lb.ipv4
+    k8s_distro = var.k8s_distro
   }
 
   provisioner "local-exec" {
     command = <<EOT
 echo ""
 echo "=========================================================================="
-echo "  K3S CLUSTER JOIN & AGENT INFORMATION"
+echo "  ${upper(var.k8s_distro)} CLUSTER JOIN & AGENT INFORMATION"
 echo "=========================================================================="
 echo "  Bootstrap / Cluster Join Token:"
 echo "  ${local.k3s_cluster_token}"
 echo ""
+%{if var.k8s_distro == "rke2"~}
+echo "  Full RKE2 Agent Join Command:"
+echo "  curl -sfL https://get.rke2.io | RKE2_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:9345 RKE2_TOKEN=${local.k3s_cluster_token} sh -s - agent"
+echo ""
+echo "  Go-Task Incus RKE2 Agent Up Command:"
+echo "  RKE2_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:9345 RKE2_TOKEN=${local.k3s_cluster_token} task incus:rke2-agent-up"
+%{else~}
 echo "  Full K3s Agent Join Command:"
 echo "  curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
 echo ""
 echo "  Go-Task Incus K3s Agent Up Command:"
 echo "  K3S_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} task incus:k3s-agent-up"
+%{endif~}
 echo "=========================================================================="
 echo ""
 EOT

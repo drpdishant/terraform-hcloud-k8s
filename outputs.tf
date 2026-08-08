@@ -24,11 +24,11 @@ output "datastore_server" {
 }
 
 output "k3s_data_volume" {
-  description = "Persistent Hetzner Cloud Volume details for embedded k3s data persistence (null if using external datastore)"
+  description = "Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore)"
   value = local.use_external_datastore ? null : {
     name       = hcloud_volume.k3s_data_vol[0].name
     size       = hcloud_volume.k3s_data_vol[0].size
-    mount_path = "/var/lib/rancher/k3s"
+    mount_path = "/var/lib/rancher"
   }
 }
 
@@ -40,7 +40,7 @@ output "ssh_private_key" {
 
 output "kubeconfig_command" {
   description = "Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP"
-  value       = "ssh root@${hcloud_server.k3s_server[0].ipv4_address} 'cat /etc/rancher/k3s/k3s.yaml' | sed 's/127.0.0.1/${hcloud_load_balancer.k3s_lb.ipv4}/g' > ~/.kube/config-k3s-hetzner"
+  value       = "ssh root@${hcloud_server.k3s_server[0].ipv4_address} 'cat /etc/rancher/${var.k8s_distro}/${var.k8s_distro}.yaml' | sed 's/127.0.0.1/${hcloud_load_balancer.k3s_lb.ipv4}/g' > ~/.kube/config-${var.k8s_distro}-hetzner"
 }
 
 output "cluster_token" {
@@ -50,13 +50,13 @@ output "cluster_token" {
 }
 
 output "k3s_agent_join_command" {
-  description = "Full command to join a worker node (k3s agent) to the cluster via Load Balancer"
-  value       = "curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
+  description = "Full command to join a worker node (agent) to the cluster via Load Balancer"
+  value       = var.k8s_distro == "rke2" ? "curl -sfL https://get.rke2.io | RKE2_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:9345 RKE2_TOKEN=${local.k3s_cluster_token} sh -s - agent" : "curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} sh -s - agent"
   sensitive   = true
 }
 
 output "k3s_agent_task_command" {
-  description = "Go-task command format to launch a k3s agent node using Incus"
-  value       = "K3S_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} task incus:k3s-agent-up"
+  description = "Go-task command format to launch an agent node using Incus"
+  value       = var.k8s_distro == "rke2" ? "RKE2_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:9345 RKE2_TOKEN=${local.k3s_cluster_token} task incus:rke2-agent-up" : "K3S_SERVER=https://${hcloud_load_balancer.k3s_lb.ipv4}:6443 K3S_TOKEN=${local.k3s_cluster_token} task incus:k3s-agent-up"
   sensitive   = true
 }

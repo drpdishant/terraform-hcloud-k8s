@@ -6,7 +6,8 @@ cluster_name  = "k3s-ha"
 location       = "nbg1"
 server_type    = "cx23"
 datastore_type = "cx23"
-os_image       = "ubuntu-24.04"
+# Kubernetes Distribution: "k3s" (default) or "rke2"
+k8s_distro = "k3s"
 
 # Initial number of control plane instances (1 initially, can be scaled up to 3 or 5)
 server_count = 1

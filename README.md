@@ -1,13 +1,14 @@
-# HA k3s Server Control Plane on Hetzner Cloud
+# HA Kubernetes Server Control Plane on Hetzner Cloud
 
-Production-ready Terraform configuration to deploy a High Availability (HA) ready k3s control plane on Hetzner Cloud (`hcloud`).
+Production-ready Terraform configuration to deploy a High Availability (HA) ready Kubernetes control plane on Hetzner Cloud (`hcloud`), supporting both **K3s** and **RKE2** distributions.
 
 ## Features
 
-- **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded SQLite** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher/k3s`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
-- **Zero Data Loss Rolling Updates & Recreations**: Control plane state survives server upgrades, replacements, and node destructions thanks to persistent volume mounting (`/var/lib/rancher/k3s` or external PostgreSQL volume) combined with `lifecycle { create_before_destroy = true }`.
-- **Automatic Join Command & Go-Task Integration**: Automatically prints cluster bootstrap tokens, raw `k3s-agent` join commands, and `go-task` commands (`K3S_SERVER=... K3S_TOKEN=... task incus:k3s-agent-up`) upon deployment via `null_resource` and sensitive output variables.
-- **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point (`https://<LB_IP>:6443`) for `kubectl` and node joins.
+- **Kubernetes Distribution Choice**: Choose between **K3s** (`k8s_distro = "k3s"`, default) and **RKE2** (`k8s_distro = "rke2"`). Network ports, cloud-init templates, and join/task output commands dynamically adapt to the selected distribution.
+- **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded Datastore** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
+- **Zero Data Loss Rolling Updates & Recreations**: Control plane state survives server upgrades, replacements, and node destructions thanks to persistent volume mounting (`/var/lib/rancher` or external PostgreSQL volume) combined with `lifecycle { create_before_destroy = true }`.
+- **Automatic Join Command & Go-Task Integration**: Automatically prints cluster bootstrap tokens, raw agent join commands, and `go-task` commands (`K3S_SERVER=...` / `RKE2_SERVER=... task incus:<distro>-agent-up`) upon deployment via `null_resource` and sensitive output variables.
+- **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point for `kubectl` (port 6443) and node join registration (port 6443 for k3s, port 9345 for RKE2 supervisor).
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
 
 ## Architecture Diagram
@@ -19,7 +20,7 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 | Datastore Mode | Minimum `server_count` | Description | State Persistence |
 | :--- | :--- | :--- | :--- |
-| `embedded` **(Default)** | 1 | Single-node k3s with embedded SQLite database. | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher/k3s`. |
+| `embedded` **(Default)** | 1 | Single-node Kubernetes with embedded datastore (SQLite/etcd). | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher`. |
 | `external` | 1 (Scalable to 3+) | Dedicated external PostgreSQL database instance. | Persistent 10GB Hetzner Volume mounted at `/var/lib/postgresql`. |
 
 When `server_count > 1`, `use_external_datastore` is automatically enforced to ensure multi-node High Availability.
@@ -44,6 +45,7 @@ Edit `terraform.tfvars`:
 ```hcl
 hcloud_token   = "your-hetzner-cloud-api-token"
 location       = "nbg1"
+k8s_distro     = "k3s"      # "k3s" (default) or "rke2"
 server_count   = 1
 datastore_mode = "embedded" # "embedded" (default) or "external"
 ```
@@ -58,7 +60,7 @@ terraform plan
 terraform apply
 ```
 
-Upon successful deployment, Terraform prints a summary block with cluster join information:
+Upon successful deployment, Terraform prints a summary block with cluster join information tailored to your selected distribution:
 
 ```text
 ==========================================================================
@@ -74,6 +76,8 @@ Upon successful deployment, Terraform prints a summary block with cluster join i
   K3S_SERVER=https://<LB_IP>:6443 K3S_TOKEN=<TOKEN> task incus:k3s-agent-up
 ==========================================================================
 ```
+
+*(For RKE2, registration uses supervisor port 9345 and outputs `RKE2_URL` / `RKE2_SERVER` commands).*
 
 ### 4. Accessing the Cluster
 
@@ -92,7 +96,7 @@ After `terraform apply` completes:
 ### 5. Joining Worker (Agent) Nodes
 
 #### Standard Agent Join Command
-Retrieve and execute the raw `k3s-agent` join script:
+Retrieve and execute the raw agent join script:
 ```bash
 eval $(terraform output -raw k3s_agent_join_command)
 ```
@@ -122,7 +126,7 @@ In HCP Terraform, navigate to your workspace **Variables** tab:
    - Mark the variable as **Sensitive**.
 
 2. **Terraform Variables** (Optional Overrides):
-   - Add keys such as `server_count`, `datastore_mode`, `location`, `server_type`, or `k3s_version` as Terraform variables.
+   - Add keys such as `k8s_distro`, `server_count`, `datastore_mode`, `location`, `server_type`, or `k3s_version` as Terraform variables.
 
 ### Step 3: Enable the `cloud` Block in `providers.tf`
 Uncomment and edit the `cloud` block in [`providers.tf`](file:///home/dishantpandya/Projects/lab-infra/providers.tf):
@@ -166,7 +170,7 @@ terraform {
 
 ## Upgrades & Rolling Updates
 
-To perform a zero-downtime rolling update (e.g., upgrading k3s version or changing instance type):
+To perform a zero-downtime rolling update (e.g., upgrading Kubernetes version or changing instance type):
 
 1. Update `k3s_version` or `server_type` in `terraform.tfvars`:
    ```hcl
@@ -174,7 +178,7 @@ To perform a zero-downtime rolling update (e.g., upgrading k3s version or changi
    ```
 2. Run `terraform apply`:
    - Terraform creates the new control plane server instance **before** destroying the old one (`create_before_destroy`).
-   - When using embedded SQLite, state is preserved on the dedicated persistent volume (`/var/lib/rancher/k3s`).
+   - When using embedded datastore, state is preserved on the dedicated persistent volume (`/var/lib/rancher`).
    - When using external PostgreSQL, the new instance connects to the PostgreSQL datastore, restores full cluster state, and passes API health checks via the Load Balancer.
    - Terraform then safely terminates the old instance.
 

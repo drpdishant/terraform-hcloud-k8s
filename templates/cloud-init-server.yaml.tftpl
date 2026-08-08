@@ -24,7 +24,7 @@ write_files:
         VOL_DEV="/dev/sdb"
       fi
 
-      echo "Using k3s data volume device: $VOL_DEV"
+      echo "Using Kubernetes data volume device: $VOL_DEV"
 
       until [ -b "$VOL_DEV" ]; do
         echo "Waiting for volume device $VOL_DEV..."
@@ -35,19 +35,19 @@ write_files:
         mkfs.ext4 -F "$VOL_DEV"
       fi
 
-      mkdir -p /var/lib/rancher/k3s
-      if ! grep -qs '/var/lib/rancher/k3s' /proc/mounts; then
-        mount "$VOL_DEV" /var/lib/rancher/k3s
+      mkdir -p /var/lib/rancher
+      if ! grep -qs '/var/lib/rancher' /proc/mounts; then
+        mount "$VOL_DEV" /var/lib/rancher
       fi
 
       UUID=$(blkid -s UUID -o value "$VOL_DEV")
       if [ -n "$UUID" ] && ! grep -qs "$UUID" /etc/fstab; then
-        echo "UUID=$UUID /var/lib/rancher/k3s ext4 defaults,nofail 0 2" >> /etc/fstab
+        echo "UUID=$UUID /var/lib/rancher ext4 defaults,nofail 0 2" >> /etc/fstab
       fi
 
-      chmod 700 /var/lib/rancher/k3s
+      chmod 755 /var/lib/rancher
 %{ endif ~}
-  - path: /etc/rancher/k3s/config.yaml
+  - path: /etc/rancher/${k8s_distro}/config.yaml
     permissions: '0600'
     owner: root:root
     content: |
@@ -55,7 +55,11 @@ write_files:
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
 %{ endif ~}
       token: "${cluster_token}"
+%{ if k8s_distro == "k3s" ~}
       flannel-backend: "${flannel_backend}"
+%{ else ~}
+      cni: "${flannel_backend == "none" ? "none" : "flannel"}"
+%{ endif ~}
       tls-san:
         - "${load_balancer_ip}"
       write-kubeconfig-mode: "0644"
@@ -65,7 +69,7 @@ runcmd:
   - /usr/local/bin/init-k3s-storage.sh
 %{ endif ~}
   - |
-    exec > /var/log/k3s-cloud-init.log 2>&1
+    exec > /var/log/k8s-cloud-init.log 2>&1
     set -x
 
 %{ if use_external_db ~}
@@ -76,6 +80,18 @@ runcmd:
     done
 %{ endif ~}
 
+%{ if k8s_distro == "rke2" ~}
+    # Install RKE2 server
+    if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then
+      export INSTALL_RKE2_CHANNEL="${k3s_version}"
+    else
+      export INSTALL_RKE2_VERSION="${k3s_version}"
+    fi
+
+    curl -sfL https://get.rke2.io | sh -s -
+    systemctl enable rke2-server.service
+    systemctl start rke2-server.service
+%{ else ~}
     # Install k3s server
     if [ "${k3s_version}" = "stable" ] || [ "${k3s_version}" = "latest" ]; then
       export INSTALL_K3S_CHANNEL="${k3s_version}"
@@ -84,3 +100,4 @@ runcmd:
     fi
 
     curl -sfL https://get.k3s.io | sh -s - server
+%{ endif ~}
