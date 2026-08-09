@@ -14,10 +14,143 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 - **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point for `kubectl` (port 6443) and node join registration (port 6443 for K3s, supervisor port 9345 for RKE2).
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
 
-## Architecture Diagram
+## Architecture Diagrams
 
-[![](https://mermaid.ink/img/pako:eNqFVdtu4jAQ_RXLT0UCghNujbSVFuhuK9GWFaiVtkHIJANEGJt1nLa09N93EnPtNTwQ2zNnzpmL80JDFQH1aalUCmSo5CSe-oEkRPCVSo1PQMwDmR9OhHoMZ1wbMuhkFoQk6Xiq-XJGzp8MaMnFfUC3r-QazKPSc3LSS8ciDsmlzA7AFAI6tO7Z0xYxSIN-83QMoRHEIe1Lp93B_0sZpgm5QwzQOx-QUSDfRL8A8yxBt4VKI0TaLEm-RpSJ5onRaWhSDeRkkkjmyPGUHfPYgVm2v3gYyymCbch3FY9IiwsuQ0Tu8tUBpe3TbR0EP3IIAnkyaPdIvVr1jsMeyDlmoeMHbgBzmHGwi31GWaWc_xxWL5AS-RVreORCoJcymESI3nHbAbeVNFqJHhKDXAbib_ZIvvmJuLxWPZYVyktIH_QDirzG1iEsU5czYuWnAi7uQw1IdzSGidIwigCzr1bDTyBdhDy5WZpYZU3TD7kAi-s6XuEAelV4B_AmeUc6O9xg1TH-VmTfZCnsgU7ixABWxQol-9jIllz8LHzIs5PVtqcSM9XQ_9Pdwx8wZBW_VvXcPAV3M5Ak2hqNFijoB2wnA-MkeQJHoUqlIWeEDT8W912b9BGdT3cad-rMdibIrRLpApJ38Lc33dH5Veu8k43sYgxRBBHJSpsp23hZbb9bBJlXifPAtSPisaOxp2egHbT-XOsGcvhh4LfZ_DLc0tol_8S3mR2-n6032bPXDSmVztYXg0Gvn4_kGkfXHndb-ZG9qrBSA80nExx_a4X9vzcrf2Xn7uL1mDXd5Rj1xtiIeTuu92U4MEfreYyD6JDDhsM7APQaG3Fr6Vrgr02tccfKusq7zSZ7vSlEIGmRTnUcUR_vSCjSBegFz5b0JXMOqJkB1ob6-BpxPQ9oIF_RZ8nlX6UWWzet0umM-hMuElylS6wQdGKObbrY7WosBF7TGQvq15o5BvVf6BP13bpXrnk195Q1GhXWrJzWinRF_ZLnumVWbTDG6pVmwz2tvhbpcx6Wlb1K3WVNxirNJvPcZqNIIYqxKa7sBy3_rr3-Byz6IXs?type=png)](https://mermaid.live/edit#pako:eNqFVdtu4jAQ_RXLT0UqBCfcGmkrLdDdVqItK1ArbYOQSQaIMDbrOG1p6b_vJObeW3ggtmfOnDMX55WGKgLq02KxGMhQyXE88QNJiOBLlRqfgJgFMj8cC_UUTrk2pN_OLAhJ0tFE88WUXDwb0JKLh4BuXskNmCelZ-Skm45EHJIrmR2AKQR0YN2zpyVikAb9ZukIQiOIQ1pXTquN_1cyTBNyjxigtz4go0AeRb8E8yJBt4RKI0RaL0m-RpSx5onRaWhSDeRknEjmyNGEHfLYglm2v3gYywmCrcl3FI9IkwsuQ0Tu8OUepc3Tae4FP3AIAnnSb3VJrVLxDsPuyTlkoeNHbgBzmHGwi11GWbmU_xxWK5Ai-RVreOJCoJcymESI3nHbAreUNFqJLhKDXAbir_dIvvmJuLxWXZYVyktID_QjirzB1iEsU5czYqXnAi4eQg1IdziCsdIwjACzr5aDTyBdhDy5XZhYZU3TC7kAi-s6XmEPell4B3CUvAOdbW6w6hh_I7JnshR2QSdxYgCrYoWSXWxkSy5_Fj7k2c5q21WJmWjo_ens4PcYsrJfrXhunoL7KUgSbYyGcxT0AzaTgXGSPIHDUKXSkHPCBh-L-65NeojOJ1uNW3VmMxPkTol0Dsk7-LvbzvDiunnRzkZ2PoIogohkpc2Urb2stt9NgswrxHnk2hHxyNHY01PQDlp_rnUNOfgw8HE2vwy3sHbJP_FtZgfvZ-soe_a6IcXi-eqy3-_28pFc4eja404zP7JXFVaqr_l4jONvrbD_d2alr-zcbbwus6bbHKPeGBsxb8fVrgx75mg9i3EQHbLfcHgHgF5hI24sXQv8tak1bltZ13m32WSv1oUIJD2lEx1H1Mc7Ek7pHPScZ0v6mjkH1EwBa0N9fI24ngU0kG_os-Dyr1LzjZtW6WRK_TEXCa7SBVYI2jHHNp1vdzUWAq_pjAX13XqOQf1X-oyrmleqelX3jNXrZdYon1VP6ZL6RVbByarUWa3MKl6VlevVt1P6ksdlJa9cc1mDsXKjwTy3gYAQxdgV1_aLln_Y3v4DRq0hnw)
+### Scenario 1: Single-Node K3s with Embedded Datastore (`k8s_distro = "k3s"`, `server_count = 1`, `datastore_mode = "embedded"`)
 
+```mermaid
+flowchart TD
+    subgraph Public_Internet["🌐 Public Internet & External Clients"]
+        Client["💻 kubectl / Client"]
+        Agents["🖥️ Worker Agent Nodes (Incus / External)"]
+    end
+
+    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
+        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
+            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443"]
+        end
+
+        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
+            FW["🔥 Hetzner Firewall\n• Allow 22, 6443\n• Private CIDR 10.0.0.0/16"]
+
+            subgraph Control_Plane["Control Plane Node (Static IP: 10.0.1.10)"]
+                CP1["k8s-ha-cp-1\n(cx23 - Ubuntu 24.04)\n• K3s Server API (6443)\n• CNI: WireGuard / Flannel\n• node-ip: 10.0.1.10"]
+            end
+        end
+
+        subgraph Persistent_Storage["💾 Storage Layer"]
+            VOL1[("Hetzner Cloud Volume\n(10GB ext4)\nMounted at /var/lib/rancher\nSQLite Datastore (state.db)")]
+        end
+    end
+
+    Client -->|HTTPS :6443| LB
+    Agents -->|Join & API :6443| LB
+    LB -->|TCP Private Forward :6443| CP1
+    CP1 <-->|Read/Write State| VOL1
+    FW -.- Private_Network
+```
+
+---
+
+### Scenario 2: Multi-Node RKE2 High Availability Production Cluster with Embedded etcd (`k8s_distro = "rke2"`, `server_count = 3+`, `datastore_mode = "embedded"`)
+
+```mermaid
+flowchart TD
+    subgraph Public_Internet["🌐 Public Internet & External Clients"]
+        Client["💻 kubectl / Client"]
+        Agents["🖥️ RKE2 Worker Agent Nodes"]
+    end
+
+    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
+        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
+            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443\n• RKE2 Supervisor Port 9345"]
+        end
+
+        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
+            FW["🔥 Hetzner Firewall\n• Allow 22, 6443, 9345\n• Private CIDR 10.0.0.0/16"]
+
+            subgraph HA_Etcd_Cluster["HA Embedded etcd Control Plane Cluster (Quorum: 2/3)"]
+                CP1["k8s-ha-cp-1 (Primary / Leader)\n(cx23 - 10.0.1.10)\n• RKE2 Server & API\n• etcd Member 1 (2380)"]
+                CP2["k8s-ha-cp-2 (Secondary)\n(cx23 - 10.0.1.11)\n• RKE2 Server & API\n• etcd Member 2 (2380)"]
+                CP3["k8s-ha-cp-3 (Tertiary)\n(cx23 - 10.0.1.12)\n• RKE2 Server & API\n• etcd Member 3 (2380)"]
+            end
+        end
+
+        subgraph Persistent_Storage["💾 Dedicated Storage Layer"]
+            VOL1[("Volume 1 (10GB)\n/var/lib/rancher")]
+            VOL2[("Volume 2 (10GB)\n/var/lib/rancher")]
+            VOL3[("Volume 3 (10GB)\n/var/lib/rancher")]
+        end
+    end
+
+    Client -->|HTTPS :6443| LB
+    Agents -->|Supervisor Join :9345| LB
+    Agents -->|Kubernetes API :6443| LB
+
+    LB -->|TCP :6443 / :9345| CP1
+    LB -->|TCP :6443 / :9345| CP2
+    LB -->|TCP :6443 / :9345| CP3
+
+    CP1 <==>|etcd Peer Sync :2380| CP2
+    CP2 <==>|etcd Peer Sync :2380| CP3
+    CP3 <==>|etcd Peer Sync :2380| CP1
+
+    CP1 <--> VOL1
+    CP2 <--> VOL2
+    CP3 <--> VOL3
+
+    FW -.- Private_Network
+```
+
+---
+
+### Scenario 3: High Availability Control Plane with External PostgreSQL Datastore (`datastore_mode = "external"`, `server_count = 1+`)
+
+```mermaid
+flowchart TD
+    subgraph Public_Internet["🌐 Public Internet & External Clients"]
+        Client["💻 kubectl / Client"]
+        Agents["🖥️ Worker Agent Nodes"]
+    end
+
+    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
+        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
+            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443"]
+        end
+
+        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
+            FW["🔥 Hetzner Firewall"]
+
+            subgraph Stateless_Control_Plane["Stateless Control Plane Servers"]
+                CP1["k8s-ha-cp-1\n(Dynamic IP)\nK3s/RKE2 Server"]
+                CP2["k8s-ha-cp-2\n(Dynamic IP)\nK3s/RKE2 Server"]
+                CP3["k8s-ha-cp-3\n(Dynamic IP)\nK3s/RKE2 Server"]
+            end
+
+            subgraph Datastore_Node["Dedicated HA Datastore Node"]
+                DB["k8s-ha-db-1\n(cx23 - Private IP)\n• PostgreSQL 16 Server (Port 5432)\n• Database: k8s | User: k8s"]
+            end
+        end
+
+        subgraph Persistent_Storage["💾 Storage Layer"]
+            DB_VOL[("Hetzner Cloud Volume (10GB)\nMounted at /var/lib/postgresql\nPGDATA Directory")]
+        end
+    end
+
+    Client -->|HTTPS :6443| LB
+    Agents -->|API :6443| LB
+
+    LB -->|TCP :6443| CP1
+    LB -->|TCP :6443| CP2
+    LB -->|TCP :6443| CP3
+
+    CP1 -->|PostgreSQL :5432| DB
+    CP2 -->|PostgreSQL :5432| DB
+    CP3 -->|PostgreSQL :5432| DB
+
+    DB <-->|Read/Write State| DB_VOL
+    FW -.- Private_Network
+```
 
 ## Datastore Modes
 
