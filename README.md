@@ -134,17 +134,16 @@ eval $(terraform output -raw agent_task_command)
 
 ## Upgrades & Server Replacements
 
-When upgrading or replacing single-node control plane servers (`server_count = 1`, `datastore_mode = "embedded"`):
+### Server Replacement Behavior Matrix
 
-1. **Enforced Static Private IP (`10.0.1.10`)**:
-   Control plane servers are assigned static private IP `10.0.1.10` on `hcloud_network.k8s_net`. This ensures that on-disk `etcd`/SQLite peer URLs stored on `/var/lib/rancher` match the replacement server IP 100%, preventing `etcd` peer URL mismatch crashes.
-
-2. **Destroy-Before-Create Ordering**:
-   Server replacements use destroy-before-create ordering to release static IP `10.0.1.10` before creating the replacement server, preventing Hetzner Cloud IP collision errors (`IP 10.0.1.10 already in use`).
+| Mode & Node Count | `use_static_ip` | Private IP Allocation | Replacement Behavior & Downtime Side-Effect |
+| :--- | :---: | :--- | :--- |
+| **`server_count = 1` & `datastore_mode = "embedded"`** | `true` | **Enforced Static IP (`10.0.1.10`)** | Destroy-before-create releases static IP `10.0.1.10`, then creates replacement server with `10.0.1.10`. etcd peer URL matches 100%. State on `/var/lib/rancher` preserved. *(Brief temporary API downtime during swap)*. |
+| **`datastore_mode = "external"` or `server_count > 1`** | `false` | **Dynamic Private IP (`null`)** | Dynamic IPs assigned. etcd is offloaded to external PostgreSQL or multi-node HA cluster. Enables zero-downtime rolling updates. |
 
 > [!NOTE]  
 > **Temporary Downtime Trade-off for Single-Node Embedded Mode**:  
-> For single-node embedded clusters, server replacements incur a short temporary API downtime while the old server instance is destroyed and the replacement server boots up. Datastore state on `/var/lib/rancher` is 100% preserved.
+> For single-node embedded clusters, server replacements use destroy-before-create ordering to release static IP `10.0.1.10` before creating the replacement server (preventing Hetzner Cloud `IP already in use` collision errors). This incurs a short temporary API downtime while the old server instance is destroyed and the replacement server boots up. Datastore state on `/var/lib/rancher` is 100% preserved.
 
 > [!TIP]  
 > **Zero-Downtime HA Option**:  
