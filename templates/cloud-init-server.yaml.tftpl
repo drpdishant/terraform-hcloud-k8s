@@ -74,7 +74,20 @@ write_files:
     content: |
       export PATH=$PATH:/var/lib/rancher/${k8s_distro}/bin:/var/run/rancher/${k8s_distro}/bin
       export KUBECONFIG=/etc/rancher/${k8s_distro}/${k8s_distro}.yaml
-      export CRI_CONFIG_FILE=/var/lib/rancher/${k8s_distro}/agent/etc/crictl.yaml
+      export CRI_CONFIG_FILE=/etc/crictl.yaml
+  - path: /etc/crictl.yaml
+    permissions: '0644'
+    owner: root:root
+    content: |
+%{ if k8s_distro == "rke2" ~}
+      runtime-endpoint: unix:///run/k8s/containerd/containerd.sock
+      image-endpoint: unix:///run/k8s/containerd/containerd.sock
+%{ else ~}
+      runtime-endpoint: unix:///run/k3s/containerd/containerd.sock
+      image-endpoint: unix:///run/k3s/containerd/containerd.sock
+%{ endif ~}
+      timeout: 10
+      debug: false
 
 runcmd:
 %{ if !use_external_db ~}
