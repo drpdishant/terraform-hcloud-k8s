@@ -1,3 +1,14 @@
+# State movement mapping for seamless module refactoring
+moved {
+  from = hcloud_load_balancer_service.k8s_lb_rke2_supervisor[0]
+  to   = module.rke2[0].hcloud_load_balancer_service.k8s_lb_rke2_supervisor
+}
+
+moved {
+  from = null_resource.rke2_ha_check
+  to   = module.rke2[0].null_resource.rke2_ha_check
+}
+
 # Hetzner Cloud Load Balancer for Kubernetes API Server Endpoint
 resource "hcloud_load_balancer" "k8s_lb" {
   name               = "${local.cluster_prefix}-lb"
@@ -62,7 +73,6 @@ resource "random_id" "server_id" {
   count       = var.server_count
   byte_length = 2
   keepers = {
-    time       = timestamp()
     k8s_distro = var.k8s_distro
   }
 }
@@ -89,10 +99,6 @@ resource "hcloud_server" "k8s_server" {
     hcloud_server.datastore,
     hcloud_load_balancer_service.k8s_lb_api
   ]
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 # Attach Control Plane Servers to Load Balancer
