@@ -96,6 +96,10 @@ resource "hcloud_server" "k8s_server" {
     hcloud_server.datastore,
     hcloud_load_balancer_service.k8s_lb_api
   ]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Attach Control Plane Servers to Load Balancer
