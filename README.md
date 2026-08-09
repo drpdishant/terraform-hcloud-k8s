@@ -43,6 +43,17 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 > **RKE2 Production HA Enforcement**:  
 > RKE2 (`k8s_distro = "rke2"`) is an enterprise distribution intended exclusively for HA production use and **enforces `server_count >= 3`**. For single-node development or lightweight clusters (`server_count = 1`), use `k8s_distro = "k3s"`.
 
+## Estimated Infrastructure Cost (Infracost)
+
+*Prices based on Hetzner Cloud EU location (`nbg1` / `fsn1`) standard rates (`cx23` @ €3.85/mo, `lb11` @ €5.35/mo, Volumes @ €0.048/GB/mo).*
+
+| Scenario | Server Nodes | Load Balancer | Volumes | Private Net / FW | Estimated Total Monthly Cost |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| **Scenario 1: Single-Node K3s Embedded** (`k3s`, `server_count=1`, `embedded`) | 1x `cx23` (€3.85) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | €0.00 | **~€9.68 / mo** (~$10.60) |
+| **Scenario 2: Multi-Node RKE2 Production HA** (`rke2`, `server_count=3`, `embedded`) | 3x `cx23` (€11.55) | 1x `lb11` (€5.35) | 3x 10GB (€1.44) | €0.00 | **~€18.34 / mo** (~$20.10) |
+| **Scenario 3a: Single-Node External DB** (`k3s`/`rke2`, `server_count=1`, `external`) | 1x `cx23` CP + 1x `cx23` DB (€7.70) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | €0.00 | **~€13.53 / mo** (~$14.80) |
+| **Scenario 3b: Multi-Node HA External DB** (`k3s`/`rke2`, `server_count=3`, `external`) | 3x `cx23` CP + 1x `cx23` DB (€15.40) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | €0.00 | **~€21.23 / mo** (~$23.30) |
+
 ## Quick Start
 
 ### 1. Prerequisites
