@@ -5,10 +5,10 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 ## Features
 
 - **Kubernetes Distribution Choice**: Choose between **K3s** (`k8s_distro = "k3s"`, default) and **RKE2** (`k8s_distro = "rke2"`). Network ports, cloud-init templates, and join/task output commands dynamically adapt to the selected distribution.
+- **Static IP & etcd State Persistence**: When `server_count = 1` and `datastore_mode = "embedded"`, static private IP `10.0.1.10` is enforced. This guarantees that `etcd`/SQLite peer URLs stored on `/var/lib/rancher` match the replacement server IP 100% across server instance recreations and updates.
 - **Automated Private Network & SAN Binding**: Server cloud-init auto-detects node private IPs (`10.0.1.X`) and node public IPs, setting `node-ip` and `tls-san` so Hetzner Load Balancer TCP health checks and `kubectl` connections pass without `EOF` or TLS errors.
 - **Pre-Configured CLI & CRI Environment**: Cloud-init provisions `/etc/profile.d/k8s.sh` and `/etc/crictl.yaml` on control plane nodes. `$PATH` (`/var/lib/rancher/<distro>/bin`), `$KUBECONFIG`, and CRI runtime endpoints (`unix:///run/k8s/containerd/containerd.sock` for RKE2 or `unix:///run/k3s/containerd/containerd.sock` for K3s) work out-of-the-box.
 - **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded Datastore** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
-- **Zero Data Loss Rolling Updates & Recreations**: Control plane state survives server upgrades, replacements, and node destructions thanks to persistent volume mounting (`/var/lib/rancher` or external PostgreSQL volume) combined with `lifecycle { create_before_destroy = true }`.
 - **Automatic Join Command & Go-Task Integration**: Automatically prints cluster bootstrap tokens, raw agent join commands, and `go-task` commands (`K3S_SERVER=...` / `RKE2_SERVER=... task incus:<distro>-agent-up`) upon deployment via `null_resource` and sensitive output variables.
 - **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point for `kubectl` (port 6443) and node join registration (port 6443 for K3s, supervisor port 9345 for RKE2).
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
@@ -20,10 +20,10 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 ## Datastore Modes
 
-| Datastore Mode | Minimum `server_count` | Description | State Persistence |
+| Datastore Mode | Minimum `server_count` | Description | State Persistence & IP Behavior |
 | :--- | :--- | :--- | :--- |
-| `embedded` **(Default)** | 1 | Single-node Kubernetes with embedded datastore (SQLite/etcd). | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher`. |
-| `external` | 1 (Scalable to 3+) | Dedicated external PostgreSQL database instance. | Persistent 10GB Hetzner Volume mounted at `/var/lib/postgresql`. |
+| `embedded` **(Default)** | 1 | Single-node Kubernetes with embedded datastore (SQLite/etcd). | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher`. **Enforces static private IP (`10.0.1.10`)** to prevent etcd member URL mismatches. |
+| `external` | 1 (Scalable to 3+) | Dedicated external PostgreSQL database instance. | Persistent 10GB Hetzner Volume mounted at `/var/lib/postgresql`. Control plane servers use dynamic IPs. |
 
 When `server_count > 1`, `use_external_datastore` is automatically enforced to ensure multi-node High Availability.
 
@@ -132,6 +132,24 @@ For `go-task` users launching worker nodes with Incus:
 eval $(terraform output -raw agent_task_command)
 ```
 
+## Upgrades & Server Replacements
+
+When upgrading or replacing single-node control plane servers (`server_count = 1`, `datastore_mode = "embedded"`):
+
+1. **Enforced Static Private IP (`10.0.1.10`)**:
+   Control plane servers are assigned static private IP `10.0.1.10` on `hcloud_network.k8s_net`. This ensures that on-disk `etcd`/SQLite peer URLs stored on `/var/lib/rancher` match the replacement server IP 100%, preventing `etcd` peer URL mismatch crashes.
+
+2. **Destroy-Before-Create Ordering**:
+   Server replacements use destroy-before-create ordering to release static IP `10.0.1.10` before creating the replacement server, preventing Hetzner Cloud IP collision errors (`IP 10.0.1.10 already in use`).
+
+> [!NOTE]  
+> **Temporary Downtime Trade-off for Single-Node Embedded Mode**:  
+> For single-node embedded clusters, server replacements incur a short temporary API downtime while the old server instance is destroyed and the replacement server boots up. Datastore state on `/var/lib/rancher` is 100% preserved.
+
+> [!TIP]  
+> **Zero-Downtime HA Option**:  
+> For zero-downtime rolling updates without temporary API downtime, use `datastore_mode = "external"` or `server_count > 1`.
+
 ## Configuring with HCP Terraform (Terraform Cloud)
 
 You can manage this infrastructure remotely using **HCP Terraform** (formerly Terraform Cloud) using either CLI-driven, VCS-driven, or API-driven workflows.
@@ -192,20 +210,6 @@ terraform {
 1. Connect your workspace to the GitLab repository (`lab-li/lab-infra`).
 2. Any `git push` or Merge Request to `main` branch will automatically trigger `terraform plan` and `terraform apply` directly inside HCP Terraform runners.
 
-
-## Upgrades & Rolling Updates
-
-To perform a zero-downtime rolling update (e.g., upgrading Kubernetes version or changing instance type):
-
-1. Update `k8s_version` or `server_type` in `terraform.tfvars`:
-   ```hcl
-   k8s_version = "v1.30.3+rke2r1"
-   ```
-2. Run `terraform apply`:
-   - Terraform creates the new control plane server instance **before** destroying the old one (`create_before_destroy`).
-   - When using embedded datastore, state is preserved on the dedicated persistent volume (`/var/lib/rancher`).
-   - When using external PostgreSQL, the new instance connects to the PostgreSQL datastore, restores full cluster state, and passes API health checks via the Load Balancer.
-   - Terraform then safely terminates the old instance.
 
 ## Scaling Control Plane Nodes
 
