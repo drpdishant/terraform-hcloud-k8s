@@ -5,10 +5,12 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 ## Features
 
 - **Kubernetes Distribution Choice**: Choose between **K3s** (`k8s_distro = "k3s"`, default) and **RKE2** (`k8s_distro = "rke2"`). Network ports, cloud-init templates, and join/task output commands dynamically adapt to the selected distribution.
+- **Automated Private Network & SAN Binding**: Server cloud-init auto-detects node private IPs (`10.0.1.X`) and node public IPs, setting `node-ip` and `tls-san` so Hetzner Load Balancer TCP health checks and `kubectl` connections pass without `EOF` or TLS errors.
+- **Pre-Configured CLI & CRI Environment**: Cloud-init provisions `/etc/profile.d/k8s.sh` and `/etc/crictl.yaml` on control plane nodes. `$PATH` (`/var/lib/rancher/<distro>/bin`), `$KUBECONFIG`, and CRI runtime endpoints (`unix:///run/k8s/containerd/containerd.sock` for RKE2 or `unix:///run/k3s/containerd/containerd.sock` for K3s) work out-of-the-box.
 - **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded Datastore** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
 - **Zero Data Loss Rolling Updates & Recreations**: Control plane state survives server upgrades, replacements, and node destructions thanks to persistent volume mounting (`/var/lib/rancher` or external PostgreSQL volume) combined with `lifecycle { create_before_destroy = true }`.
 - **Automatic Join Command & Go-Task Integration**: Automatically prints cluster bootstrap tokens, raw agent join commands, and `go-task` commands (`K3S_SERVER=...` / `RKE2_SERVER=... task incus:<distro>-agent-up`) upon deployment via `null_resource` and sensitive output variables.
-- **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point for `kubectl` (port 6443) and node join registration (port 6443 for k3s, port 9345 for RKE2 supervisor).
+- **Hetzner Cloud Load Balancer**: Serves as a single, resilient entry point for `kubectl` (port 6443) and node join registration (port 6443 for K3s, supervisor port 9345 for RKE2).
 - **Isolated Private Network**: Internal node-to-node communication runs over a dedicated Hetzner Cloud Private Network and Firewall.
 
 ## Architecture Diagram
@@ -98,17 +100,25 @@ Upon successful deployment, Terraform prints a summary block with cluster join i
 
 After `terraform apply` completes:
 
-1. Obtain your kubeconfig using the command output by Terraform:
+1. **Local Access via `kubectl`**:
+   Obtain your kubeconfig using the command output by Terraform:
    ```bash
    eval $(terraform output -raw kubeconfig_command)
+   export KUBECONFIG=~/.kube/config-${k8s_distro}-hetzner
+   kubectl get nodes
    ```
-2. Export your kubeconfig path (`config-k3s-hetzner` or `config-rke2-hetzner` depending on `k8s_distro`):
+
+2. **On-Node Access via SSH**:
+   SSH into any control plane server node (`root@<SERVER_PUBLIC_IP>`). Binary paths (`kubectl`, `crictl`, `ctr`), `$KUBECONFIG`, and `/etc/crictl.yaml` socket configuration are pre-set automatically via `/etc/profile.d/k8s.sh`:
    ```bash
-   export KUBECONFIG=~/.kube/config-k3s-hetzner
+   crictl ps
    kubectl get nodes
    ```
 
 ### 5. Joining Worker (Agent) Nodes
+
+- **K3s Agent Join**: Agents join using API port 6443 (`K3S_URL=https://<LB_IP>:6443`).
+- **RKE2 Agent Join**: Per official RKE2 specifications, node registration connects via supervisor port 9345 (`RKE2_URL=https://<LB_IP>:9345`), while Kubernetes API traffic uses port 6443.
 
 #### Standard Agent Join Command
 Retrieve and execute the raw agent join script:
@@ -189,7 +199,7 @@ To perform a zero-downtime rolling update (e.g., upgrading Kubernetes version or
 
 1. Update `k8s_version` or `server_type` in `terraform.tfvars`:
    ```hcl
-   k8s_version = "v1.30.3+k3s1"
+   k8s_version = "v1.30.3+rke2r1"
    ```
 2. Run `terraform apply`:
    - Terraform creates the new control plane server instance **before** destroying the old one (`create_before_destroy`).
