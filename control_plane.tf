@@ -79,11 +79,6 @@ resource "hcloud_server" "k8s_server" {
     load_balancer_ip   = hcloud_load_balancer.k8s_lb.ipv4
   })
 
-  # CRITICAL: Enables seamless zero-downtime rolling updates without state loss
-  lifecycle {
-    create_before_destroy = true
-  }
-
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
     hcloud_server.datastore,
