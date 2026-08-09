@@ -25,20 +25,37 @@ resource "hcloud_load_balancer_service" "k8s_lb_api" {
   }
 }
 
-resource "hcloud_load_balancer_service" "k8s_lb_rke2_supervisor" {
-  count            = var.k8s_distro == "rke2" ? 1 : 0
-  load_balancer_id = hcloud_load_balancer.k8s_lb.id
-  protocol         = "tcp"
-  listen_port      = 9345
-  destination_port = 9345
+# K3s Submodule Call
+module "k3s" {
+  count  = var.k8s_distro == "k3s" ? 1 : 0
+  source = "./modules/k3s"
 
-  health_check {
-    protocol = "tcp"
-    port     = 9345
-    interval = 10
-    timeout  = 5
-    retries  = 3
-  }
+  server_count           = var.server_count
+  k8s_version            = var.k8s_version
+  flannel_backend        = var.flannel_backend
+  cluster_token          = local.k8s_cluster_token
+  use_external_datastore = local.use_external_datastore
+  datastore_server_ip    = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
+  db_password            = local.k8s_db_password
+  load_balancer_ip       = hcloud_load_balancer.k8s_lb.ipv4
+  k8s_data_volume_ids    = [for v in hcloud_volume.k8s_data_vol : v.id]
+}
+
+# RKE2 Submodule Call
+module "rke2" {
+  count  = var.k8s_distro == "rke2" ? 1 : 0
+  source = "./modules/rke2"
+
+  load_balancer_id       = hcloud_load_balancer.k8s_lb.id
+  server_count           = var.server_count
+  k8s_version            = var.k8s_version
+  flannel_backend        = var.flannel_backend
+  cluster_token          = local.k8s_cluster_token
+  use_external_datastore = local.use_external_datastore
+  datastore_server_ip    = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
+  db_password            = local.k8s_db_password
+  load_balancer_ip       = hcloud_load_balancer.k8s_lb.ipv4
+  k8s_data_volume_ids    = [for v in hcloud_volume.k8s_data_vol : v.id]
 }
 
 resource "random_id" "server_id" {
@@ -50,17 +67,7 @@ resource "random_id" "server_id" {
   }
 }
 
-# Validation Guard: Enforce server_count >= 3 for RKE2 HA Production Use
-resource "null_resource" "rke2_ha_check" {
-  lifecycle {
-    precondition {
-      condition     = var.k8s_distro != "rke2" || var.server_count >= 3
-      error_message = "RKE2 is an enterprise distribution intended exclusively for HA production use and requires a minimum server_count of 3 (for embedded etcd quorum). Please set server_count >= 3 for RKE2, or use k8s_distro = \"k3s\" for single-node development."
-    }
-  }
-}
-
-# Control Plane Server Instance(s)
+# Common Control Plane Server Instance(s)
 resource "hcloud_server" "k8s_server" {
   count        = var.server_count
   name         = "${local.cluster_prefix}-cp-${count.index + 1}-${random_id.server_id[count.index].hex}"
@@ -75,23 +82,9 @@ resource "hcloud_server" "k8s_server" {
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
-  user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
-    k8s_distro           = var.k8s_distro
-    k8s_version          = var.k8s_version
-    flannel_backend      = var.flannel_backend
-    cluster_token        = local.k8s_cluster_token
-    use_external_db      = local.use_external_datastore
-    is_additional_server = count.index > 0
-    db_ip                = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
-    db_user              = "k8s"
-    db_password          = local.k8s_db_password
-    db_name              = "k8s"
-    k8s_data_volume_id   = local.use_external_datastore ? "" : hcloud_volume.k8s_data_vol[count.index].id
-    load_balancer_ip     = hcloud_load_balancer.k8s_lb.ipv4
-  })
+  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : module.rke2[0].user_data[count.index]
 
   depends_on = [
-    null_resource.rke2_ha_check,
     hcloud_network_subnet.k8s_subnet,
     hcloud_server.datastore,
     hcloud_load_balancer_service.k8s_lb_api
@@ -134,16 +127,16 @@ echo "  ${local.k8s_cluster_token}"
 echo ""
 %{if var.k8s_distro == "rke2"~}
 echo "  Full RKE2 Agent Join Command:"
-echo "  curl -sfL https://get.rke2.io | RKE2_URL=https://${hcloud_load_balancer.k8s_lb.ipv4}:9345 RKE2_TOKEN=${local.k8s_cluster_token} sh -s - agent"
+echo "  ${module.rke2[0].agent_join_command}"
 echo ""
 echo "  Go-Task Incus RKE2 Agent Up Command:"
-echo "  RKE2_SERVER=https://${hcloud_load_balancer.k8s_lb.ipv4}:9345 RKE2_TOKEN=${local.k8s_cluster_token} task incus:rke2-agent-up"
+echo "  ${module.rke2[0].agent_task_command}"
 %{else~}
 echo "  Full K3s Agent Join Command:"
-echo "  curl -sfL https://get.k3s.io | K3S_URL=https://${hcloud_load_balancer.k8s_lb.ipv4}:6443 K3S_TOKEN=${local.k8s_cluster_token} sh -s - agent"
+echo "  ${module.k3s[0].agent_join_command}"
 echo ""
 echo "  Go-Task Incus K3s Agent Up Command:"
-echo "  K3S_SERVER=https://${hcloud_load_balancer.k8s_lb.ipv4}:6443 K3S_TOKEN=${local.k8s_cluster_token} task incus:k3s-agent-up"
+echo "  ${module.k3s[0].agent_task_command}"
 %{endif~}
 echo "=========================================================================="
 echo ""

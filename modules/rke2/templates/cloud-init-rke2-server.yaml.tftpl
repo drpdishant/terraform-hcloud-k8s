@@ -1,0 +1,134 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - ca-certificates
+  - wireguard
+  - wireguard-tools
+  - netcat-openbsd
+  - e2fsprogs
+
+write_files:
+%{ if !use_external_db ~}
+  - path: /usr/local/bin/init-k8s-storage.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      set -uxo pipefail
+
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${k8s_data_volume_id} 2>/dev/null || true)
+      if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
+        VOL_DEV="/dev/sdb"
+      fi
+
+      echo "Using Kubernetes data volume device: $VOL_DEV"
+
+      until [ -b "$VOL_DEV" ]; do
+        echo "Waiting for volume device $VOL_DEV..."
+        sleep 2
+      done
+
+      if ! blkid "$VOL_DEV" >/dev/null 2>&1; then
+        echo "Formatting volume device $VOL_DEV as ext4..."
+        mkfs.ext4 -F "$VOL_DEV"
+      fi
+
+      mkdir -p /var/lib/rancher
+      if ! grep -qs '/var/lib/rancher' /proc/mounts; then
+        mount "$VOL_DEV" /var/lib/rancher
+      fi
+
+      UUID=$(blkid -s UUID -o value "$VOL_DEV" 2>/dev/null || true)
+      if [ -n "$UUID" ]; then
+        if ! grep -qs "$UUID" /etc/fstab; then
+          echo "UUID=$UUID /var/lib/rancher ext4 defaults,nofail 0 2" >> /etc/fstab
+        fi
+      fi
+
+      chmod 755 /var/lib/rancher
+      echo "Storage initialization completed successfully."
+      exit 0
+%{ endif ~}
+  - path: /etc/rancher/rke2/config.yaml
+    permissions: '0600'
+    owner: root:root
+    content: |
+%{ if is_additional_server ~}
+      server: "https://${load_balancer_ip}:9345"
+%{ endif ~}
+%{ if use_external_db ~}
+      datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
+%{ endif ~}
+      token: "${cluster_token}"
+      cni: "${flannel_backend == "none" ? "none" : "flannel"}"
+      write-kubeconfig-mode: "0644"
+  - path: /etc/profile.d/k8s.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      export PATH=$PATH:/var/lib/rancher/rke2/bin:/var/run/rancher/rke2/bin
+      export KUBECONFIG=/etc/rancher/rke2/rke2.yaml
+      export CRI_CONFIG_FILE=/etc/crictl.yaml
+  - path: /etc/crictl.yaml
+    permissions: '0644'
+    owner: root:root
+    content: |
+      runtime-endpoint: unix:///run/k8s/containerd/containerd.sock
+      image-endpoint: unix:///run/k8s/containerd/containerd.sock
+      timeout: 10
+      debug: false
+
+runcmd:
+%{ if !use_external_db ~}
+  - /usr/local/bin/init-k8s-storage.sh
+%{ endif ~}
+  - |
+    exec > /var/log/k8s-cloud-init.log 2>&1
+    set -x
+
+%{ if use_external_db ~}
+    # Wait until postgresql datastore is reachable on port 5432
+    until timeout 3 bash -c "</dev/tcp/${db_ip}/5432" 2>/dev/null || nc -z -w5 ${db_ip} 5432 2>/dev/null; do
+      echo "Waiting for PostgreSQL datastore at ${db_ip}:5432..."
+      sleep 3
+    done
+%{ endif ~}
+
+    # Dynamically append node-ip and valid tls-san block to config.yaml
+    PRIV_IP=$(ip -4 addr show | grep -oP 'inet \K10\.0\.\d+\.\d+' | head -n1 || true)
+    PUB_IP=$(curl -sfL --max-time 3 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+
+    if [ -n "$PRIV_IP" ]; then
+      echo "node-ip: \"$PRIV_IP\"" >> /etc/rancher/rke2/config.yaml
+    fi
+
+    echo "tls-san:" >> /etc/rancher/rke2/config.yaml
+    echo "  - \"${load_balancer_ip}\"" >> /etc/rancher/rke2/config.yaml
+    if [ -n "$PRIV_IP" ]; then
+      echo "  - \"$PRIV_IP\"" >> /etc/rancher/rke2/config.yaml
+    fi
+    if [ -n "$PUB_IP" ]; then
+      echo "  - \"$PUB_IP\"" >> /etc/rancher/rke2/config.yaml
+    fi
+
+    # Install RKE2 server
+    VERSION="${k8s_version}"
+    if echo "$VERSION" | grep -q '\+k3s'; then
+      echo "Notice: '$VERSION' is a K3s version tag. Falling back to 'stable' channel for RKE2."
+      VERSION="stable"
+    fi
+
+    if [ "$VERSION" = "stable" ] || [ "$VERSION" = "latest" ]; then
+      export INSTALL_RKE2_CHANNEL="$VERSION"
+    else
+      export INSTALL_RKE2_VERSION="$VERSION"
+    fi
+
+    curl -sfL https://get.rke2.io | sh -s -
+    systemctl daemon-reload
+    systemctl enable --now rke2-server.service
+    echo "RKE2 control plane deployment finished successfully."
+    exit 0

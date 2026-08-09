@@ -52,45 +52,32 @@ write_files:
       echo "Storage initialization completed successfully."
       exit 0
 %{ endif ~}
-  - path: /etc/rancher/${k8s_distro}/config.yaml
+  - path: /etc/rancher/k3s/config.yaml
     permissions: '0600'
     owner: root:root
     content: |
 %{ if is_additional_server ~}
-%{ if k8s_distro == "rke2" ~}
-      server: "https://${load_balancer_ip}:9345"
-%{ else ~}
       server: "https://${load_balancer_ip}:6443"
-%{ endif ~}
 %{ endif ~}
 %{ if use_external_db ~}
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
 %{ endif ~}
       token: "${cluster_token}"
-%{ if k8s_distro == "k3s" ~}
       flannel-backend: "${flannel_backend}"
-%{ else ~}
-      cni: "${flannel_backend == "none" ? "none" : "flannel"}"
-%{ endif ~}
       write-kubeconfig-mode: "0644"
   - path: /etc/profile.d/k8s.sh
     permissions: '0755'
     owner: root:root
     content: |
-      export PATH=$PATH:/var/lib/rancher/${k8s_distro}/bin:/var/run/rancher/${k8s_distro}/bin
-      export KUBECONFIG=/etc/rancher/${k8s_distro}/${k8s_distro}.yaml
+      export PATH=$PATH:/var/lib/rancher/k3s/bin:/var/run/rancher/k3s/bin
+      export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
       export CRI_CONFIG_FILE=/etc/crictl.yaml
   - path: /etc/crictl.yaml
     permissions: '0644'
     owner: root:root
     content: |
-%{ if k8s_distro == "rke2" ~}
-      runtime-endpoint: unix:///run/k8s/containerd/containerd.sock
-      image-endpoint: unix:///run/k8s/containerd/containerd.sock
-%{ else ~}
       runtime-endpoint: unix:///run/k3s/containerd/containerd.sock
       image-endpoint: unix:///run/k3s/containerd/containerd.sock
-%{ endif ~}
       timeout: 10
       debug: false
 
@@ -115,36 +102,18 @@ runcmd:
     PUB_IP=$(curl -sfL --max-time 3 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 
     if [ -n "$PRIV_IP" ]; then
-      echo "node-ip: \"$PRIV_IP\"" >> /etc/rancher/${k8s_distro}/config.yaml
+      echo "node-ip: \"$PRIV_IP\"" >> /etc/rancher/k3s/config.yaml
     fi
 
-    echo "tls-san:" >> /etc/rancher/${k8s_distro}/config.yaml
-    echo "  - \"${load_balancer_ip}\"" >> /etc/rancher/${k8s_distro}/config.yaml
+    echo "tls-san:" >> /etc/rancher/k3s/config.yaml
+    echo "  - \"${load_balancer_ip}\"" >> /etc/rancher/k3s/config.yaml
     if [ -n "$PRIV_IP" ]; then
-      echo "  - \"$PRIV_IP\"" >> /etc/rancher/${k8s_distro}/config.yaml
+      echo "  - \"$PRIV_IP\"" >> /etc/rancher/k3s/config.yaml
     fi
     if [ -n "$PUB_IP" ]; then
-      echo "  - \"$PUB_IP\"" >> /etc/rancher/${k8s_distro}/config.yaml
+      echo "  - \"$PUB_IP\"" >> /etc/rancher/k3s/config.yaml
     fi
 
-%{ if k8s_distro == "rke2" ~}
-    # Install RKE2 server
-    VERSION="${k8s_version}"
-    if echo "$VERSION" | grep -q '\+k3s'; then
-      echo "Notice: '$VERSION' is a K3s version tag. Falling back to 'stable' channel for RKE2."
-      VERSION="stable"
-    fi
-
-    if [ "$VERSION" = "stable" ] || [ "$VERSION" = "latest" ]; then
-      export INSTALL_RKE2_CHANNEL="$VERSION"
-    else
-      export INSTALL_RKE2_VERSION="$VERSION"
-    fi
-
-    curl -sfL https://get.rke2.io | sh -s -
-    systemctl daemon-reload
-    systemctl enable --now rke2-server.service
-%{ else ~}
     # Install k3s server
     VERSION="${k8s_version}"
     if echo "$VERSION" | grep -q '\+rke2'; then
@@ -159,6 +128,5 @@ runcmd:
     fi
 
     curl -sfL https://get.k3s.io | sh -s - server
-%{ endif ~}
-    echo "Control plane deployment finished successfully."
+    echo "K3s control plane deployment finished successfully."
     exit 0
