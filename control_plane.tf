@@ -50,6 +50,16 @@ resource "random_id" "server_id" {
   }
 }
 
+# Validation Guard: Enforce server_count >= 3 for RKE2 HA Production Use
+resource "null_resource" "rke2_ha_check" {
+  lifecycle {
+    precondition {
+      condition     = var.k8s_distro != "rke2" || var.server_count >= 3
+      error_message = "RKE2 is an enterprise distribution intended exclusively for HA production use and requires a minimum server_count of 3 (for embedded etcd quorum). Please set server_count >= 3 for RKE2, or use k8s_distro = \"k3s\" for single-node development."
+    }
+  }
+}
+
 # Control Plane Server Instance(s)
 resource "hcloud_server" "k8s_server" {
   count        = var.server_count
@@ -66,20 +76,22 @@ resource "hcloud_server" "k8s_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
-    k8s_distro         = var.k8s_distro
-    k8s_version        = var.k8s_version
-    flannel_backend    = var.flannel_backend
-    cluster_token      = local.k8s_cluster_token
-    use_external_db    = local.use_external_datastore
-    db_ip              = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
-    db_user            = "k8s"
-    db_password        = local.k8s_db_password
-    db_name            = "k8s"
-    k8s_data_volume_id = local.use_external_datastore ? "" : hcloud_volume.k8s_data_vol[0].id
-    load_balancer_ip   = hcloud_load_balancer.k8s_lb.ipv4
+    k8s_distro           = var.k8s_distro
+    k8s_version          = var.k8s_version
+    flannel_backend      = var.flannel_backend
+    cluster_token        = local.k8s_cluster_token
+    use_external_db      = local.use_external_datastore
+    is_additional_server = count.index > 0
+    db_ip                = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
+    db_user              = "k8s"
+    db_password          = local.k8s_db_password
+    db_name              = "k8s"
+    k8s_data_volume_id   = local.use_external_datastore ? "" : hcloud_volume.k8s_data_vol[0].id
+    load_balancer_ip     = hcloud_load_balancer.k8s_lb.ipv4
   })
 
   depends_on = [
+    null_resource.rke2_ha_check,
     hcloud_network_subnet.k8s_subnet,
     hcloud_server.datastore,
     hcloud_load_balancer_service.k8s_lb_api

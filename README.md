@@ -5,7 +5,8 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 ## Features
 
 - **Kubernetes Distribution Choice**: Choose between **K3s** (`k8s_distro = "k3s"`, default) and **RKE2** (`k8s_distro = "rke2"`). Network ports, cloud-init templates, and join/task output commands dynamically adapt to the selected distribution.
-- **Static IP & etcd State Persistence**: When `server_count = 1` and `datastore_mode = "embedded"`, static private IP `10.0.1.10` is enforced. This guarantees that `etcd`/SQLite peer URLs stored on `/var/lib/rancher` match the replacement server IP 100% across server instance recreations and updates.
+- **Strict RKE2 Production HA Enforcement**: RKE2 is an enterprise distribution intended exclusively for HA production use. Terraform enforces `server_count >= 3` when `k8s_distro = "rke2"` to guarantee etcd quorum. For single-node development (`server_count = 1`), use `k8s_distro = "k3s"`.
+- **Static IP & etcd State Persistence**: When `server_count = 1` and `datastore_mode = "embedded"` (K3s), static private IP `10.0.1.10` is enforced. This guarantees that `etcd`/SQLite peer URLs stored on `/var/lib/rancher` match the replacement server IP 100% across server instance recreations and updates.
 - **Automated Private Network & SAN Binding**: Server cloud-init auto-detects node private IPs (`10.0.1.X`) and node public IPs, setting `node-ip` and `tls-san` so Hetzner Load Balancer TCP health checks and `kubectl` connections pass without `EOF` or TLS errors.
 - **Pre-Configured CLI & CRI Environment**: Cloud-init provisions `/etc/profile.d/k8s.sh` and `/etc/crictl.yaml` on control plane nodes. `$PATH` (`/var/lib/rancher/<distro>/bin`), `$KUBECONFIG`, and CRI runtime endpoints (`unix:///run/k8s/containerd/containerd.sock` for RKE2 or `unix:///run/k3s/containerd/containerd.sock` for K3s) work out-of-the-box.
 - **Flexible Datastore Options**: When `server_count = 1`, choose between **Embedded Datastore** (`datastore_mode = "embedded"`, default) backed by a dedicated persistent **Hetzner Cloud Volume** (`/var/lib/rancher`) or **External PostgreSQL** (`datastore_mode = "external"`) for external state persistence. When `server_count > 1`, an external PostgreSQL datastore is automatically provisioned for High Availability.
@@ -22,10 +23,12 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 | Datastore Mode | Minimum `server_count` | Description | State Persistence & IP Behavior |
 | :--- | :--- | :--- | :--- |
-| `embedded` **(Default)** | 1 | Single-node Kubernetes with embedded datastore (SQLite/etcd). | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher`. **Enforces static private IP (`10.0.1.10`)** to prevent etcd member URL mismatches. |
+| `embedded` **(Default for K3s)** | 1 (K3s)<br>**3 (RKE2 Enforced)** | Kubernetes control plane with embedded datastore (SQLite for K3s, HA etcd for RKE2/K3s). | Persistent 10GB Hetzner Volume mounted at `/var/lib/rancher`. Enforces static private IP (`10.0.1.10`) for single-node K3s. RKE2 enforces `server_count >= 3` for etcd HA quorum. |
 | `external` | 1 (Scalable to 3+) | Dedicated external PostgreSQL database instance. | Persistent 10GB Hetzner Volume mounted at `/var/lib/postgresql`. Control plane servers use dynamic IPs. |
 
-When `server_count > 1`, `use_external_datastore` is automatically enforced to ensure multi-node High Availability.
+> [!IMPORTANT]  
+> **RKE2 Production HA Enforcement**:  
+> RKE2 (`k8s_distro = "rke2"`) is an enterprise distribution intended exclusively for HA production use and **enforces `server_count >= 3`**. For single-node development or lightweight clusters (`server_count = 1`), use `k8s_distro = "k3s"`.
 
 ## Quick Start
 
@@ -48,7 +51,7 @@ Edit `terraform.tfvars`:
 hcloud_token   = "your-hetzner-cloud-api-token"
 location       = "nbg1"
 k8s_distro     = "k3s"      # "k3s" (default) or "rke2"
-server_count   = 1
+server_count   = 1          # K3s: 1+, RKE2: 3+ (enforced for HA etcd)
 datastore_mode = "embedded" # "embedded" (default) or "external"
 ```
 
@@ -80,7 +83,7 @@ Upon successful deployment, Terraform prints a summary block with cluster join i
 ==========================================================================
 ```
 
-#### RKE2 Output Example (`k8s_distro = "rke2"`):
+#### RKE2 Output Example (`k8s_distro = "rke2"`, `server_count = 3`):
 ```text
 ==========================================================================
   RKE2 CLUSTER JOIN & AGENT INFORMATION
@@ -136,18 +139,11 @@ eval $(terraform output -raw agent_task_command)
 
 ### Server Replacement Behavior Matrix
 
-| Mode & Node Count | `use_static_ip` | Private IP Allocation | Replacement Behavior & Downtime Side-Effect |
-| :--- | :---: | :--- | :--- |
-| **`server_count = 1` & `datastore_mode = "embedded"`** | `true` | **Enforced Static IP (`10.0.1.10`)** | Destroy-before-create releases static IP `10.0.1.10`, then creates replacement server with `10.0.1.10`. etcd peer URL matches 100%. State on `/var/lib/rancher` preserved. *(Brief temporary API downtime during swap)*. |
-| **`datastore_mode = "external"` or `server_count > 1`** | `false` | **Dynamic Private IP (`null`)** | Dynamic IPs assigned. etcd is offloaded to external PostgreSQL or multi-node HA cluster. Enables zero-downtime rolling updates. |
-
-> [!NOTE]  
-> **Temporary Downtime Trade-off for Single-Node Embedded Mode**:  
-> For single-node embedded clusters, server replacements use destroy-before-create ordering to release static IP `10.0.1.10` before creating the replacement server (preventing Hetzner Cloud `IP already in use` collision errors). This incurs a short temporary API downtime while the old server instance is destroyed and the replacement server boots up. Datastore state on `/var/lib/rancher` is 100% preserved.
-
-> [!TIP]  
-> **Zero-Downtime HA Option**:  
-> For zero-downtime rolling updates without temporary API downtime, use `datastore_mode = "external"` or `server_count > 1`.
+| Mode & Distro | Minimum `server_count` | `use_static_ip` | Replacement Behavior & Downtime Side-Effect |
+| :--- | :---: | :---: | :--- |
+| **K3s Single-Node Embedded** | 1 | `true` (`10.0.1.10`) | Destroy-before-create releases static IP `10.0.1.10`, then creates replacement server with `10.0.1.10`. etcd/SQLite peer URL matches 100%. State on `/var/lib/rancher` preserved. *(Brief temporary API downtime during swap)*. |
+| **RKE2 Production HA (Embedded etcd)** | **3 (Enforced)** | `false` | etcd quorum (2/3) maintained across rolling replacements. Seamless zero-downtime rollouts with 1-node fault tolerance. |
+| **External Datastore Mode** | 1 (HA 3+) | `false` | Dynamic IPs assigned. etcd offloaded to external PostgreSQL. Enables zero-downtime rolling updates. |
 
 ## Configuring with HCP Terraform (Terraform Cloud)
 
@@ -265,6 +261,7 @@ No modules.
 | [hcloud_volume_attachment.datastore_vol_attach](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume_attachment) | resource |
 | [hcloud_volume_attachment.k8s_data_vol_attach](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/volume_attachment) | resource |
 | [null_resource.k8s_join_info](https://registry.terraform.io/providers/hashicorp/null/latest/docs/resources/resource) | resource |
+| [null_resource.rke2_ha_check](https://registry.terraform.io/providers/hashicorp/null/latest/docs/resources/resource) | resource |
 | [random_id.cluster_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [random_id.datastore_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
 | [random_id.server_id](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
@@ -290,7 +287,7 @@ No modules.
 | <a name="input_location"></a> [location](#input\_location) | Hetzner Cloud datacenter location (e.g., nbg1, fsn1, hel1) | `string` | `"nbg1"` | no |
 | <a name="input_network_cidr"></a> [network\_cidr](#input\_network\_cidr) | CIDR range for the private network | `string` | `"10.0.0.0/16"` | no |
 | <a name="input_os_image"></a> [os\_image](#input\_os\_image) | Base OS image for Hetzner Cloud instances (e.g., ubuntu-24.04, debian-12, rocky-9, almalinux-9, or a custom image ID) | `string` | `"ubuntu-24.04"` | no |
-| <a name="input_server_count"></a> [server\_count](#input\_server\_count) | Number of Kubernetes control plane server nodes (initially 1, scalable to 3+) | `number` | `1` | no |
+| <a name="input_server_count"></a> [server\_count](#input\_server\_count) | Number of Kubernetes control plane server nodes (K3s: 1+, RKE2: 3+ for HA production etcd) | `number` | `1` | no |
 | <a name="input_server_type"></a> [server\_type](#input\_server\_type) | Server type for Kubernetes control plane nodes (e.g., cx23, cpx21, cx21) | `string` | `"cx23"` | no |
 | <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Public SSH key for node access. If left empty, a keypair will be generated dynamically. | `string` | `""` | no |
 | <a name="input_subnetwork_cidr"></a> [subnetwork\_cidr](#input\_subnetwork\_cidr) | CIDR range for the private subnetwork | `string` | `"10.0.1.0/24"` | no |

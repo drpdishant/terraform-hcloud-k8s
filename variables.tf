@@ -45,7 +45,7 @@ variable "datastore_mode" {
 }
 
 variable "server_count" {
-  description = "Number of Kubernetes control plane server nodes (initially 1, scalable to 3+)"
+  description = "Number of Kubernetes control plane server nodes (K3s: 1+, RKE2: 3+ for HA production etcd)"
   type        = number
   default     = 1
   validation {

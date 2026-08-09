@@ -56,6 +56,13 @@ write_files:
     permissions: '0600'
     owner: root:root
     content: |
+%{ if is_additional_server ~}
+%{ if k8s_distro == "rke2" ~}
+      server: "https://${load_balancer_ip}:9345"
+%{ else ~}
+      server: "https://${load_balancer_ip}:6443"
+%{ endif ~}
+%{ endif ~}
 %{ if use_external_db ~}
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
 %{ endif ~}
