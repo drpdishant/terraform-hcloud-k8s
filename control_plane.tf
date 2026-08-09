@@ -62,7 +62,7 @@ resource "hcloud_server" "k8s_server" {
 
   network {
     network_id = hcloud_network.k8s_net.id
-    ip         = cidrhost(var.subnetwork_cidr, 10 + count.index)
+    ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-server.yaml.tftpl", {
