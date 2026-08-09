@@ -18,139 +18,18 @@ Production-ready Terraform configuration to deploy a High Availability (HA) read
 
 ### Scenario 1: Single-Node K3s with Embedded Datastore (`k8s_distro = "k3s"`, `server_count = 1`, `datastore_mode = "embedded"`)
 
-```mermaid
-flowchart TD
-    subgraph Public_Internet["🌐 Public Internet & External Clients"]
-        Client["💻 kubectl / Client"]
-        Agents["🖥️ Worker Agent Nodes (Incus / External)"]
-    end
-
-    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
-        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
-            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443"]
-        end
-
-        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
-            FW["🔥 Hetzner Firewall\n• Allow 22, 6443\n• Private CIDR 10.0.0.0/16"]
-
-            subgraph Control_Plane["Control Plane Node (Static IP: 10.0.1.10)"]
-                CP1["k8s-ha-cp-1\n(cx23 - Ubuntu 24.04)\n• K3s Server API (6443)\n• CNI: WireGuard / Flannel\n• node-ip: 10.0.1.10"]
-            end
-        end
-
-        subgraph Persistent_Storage["💾 Storage Layer"]
-            VOL1[("Hetzner Cloud Volume\n(10GB ext4)\nMounted at /var/lib/rancher\nSQLite Datastore (state.db)")]
-        end
-    end
-
-    Client -->|HTTPS :6443| LB
-    Agents -->|Join & API :6443| LB
-    LB -->|TCP Private Forward :6443| CP1
-    CP1 <-->|Read/Write State| VOL1
-    FW -.- Private_Network
-```
+[![](https://mermaid.ink/img/pako:eNqFVd2K20YUfpXDXBQbLFmy5R-JUtj11olbZ6vE27g0KmYszdrC2hkzGu1Pdhea-0JLKKH0plDIOxQKfZi8QPsIPTOSnLWXUunGc36-c853vpFvSSwSRgJiWVbEY8HP01UQcYCM3ohCBcCyTcSN8zwTV_GaSgVnJzoCIC-WK0m3awiLZZbGiwlXTHKmXkXkn99--KkyQ22GT-Dza_2TZjDKUsZVHpHvSij9lDaT_PZP2BRLFqsM2pV9L_RopbNN6Lv3f__xI8yF3DBZ2uEUR8qhMeFxkWN-XbS5g2A8ifjBDE-Zes2ZXIwyUSSI_OGXNxq4MoMx4yjnkuZKFrEqJIMGX67c5l5nO7ypoMnimGaUx4g6pTdMatRf32lU7YTaCca5h6Kf6THG1-X3EqKIN2puwwC8vv2Nfpto__D97_DlMIejcAKhwF31Pa-7B_1g9v0dyvSSKrY4ZeoKyTTc_vx2N3_lhsoNDdexzdt2-81HvY_nZf77Xf44leyKZlnV41GGaoJOp1U2WBrrGqPJyQt4gG_g9wvs2h4JrqTIFiFSw7BodQZzNkqAxkxRVXFlUF3bdR73bCQYuoixGebWmlrx1nI11fF1pwsWfL0suCqg49mOt6O6m8OMyUstPWS8oYepfaPTSQBzHPtJQWWCOhxjS5zVDHBszUq3D1p61JFZ1f_ujck8zRXqfjFTQtIVK2_QX1Ad_0NeL7-auq8aHxVWCvylyIoLpqd2nSfHwK6VmfWZwNlZAlRB-5LKdpYu2xK1uDZinD2fpri2E6rwbgh9L3JknNnJElluHmrvYJjydoNlfXb39OwsnEGgSbxD-Zf-8qob_xci5fgR0UwfBE2PTcDZKNyJaCzklea9isTNVvVCFz7VwS8YTdpzqTvXAmF3hpIyaDwHy7YO7wRpkZVMExLgB4C1yAWTF1Qfya3OiohaM-SOBPgzoXITkYjfY86W8m-FuKjTpChWaxKc0yzHU7FNsMJJSnGbH0OQHyZHmnQSuG7PYJDgllyTwOv27I7jD3ue4zjDoe94LXJDgqFnD_2BP-g5vb7regP_vkVem6qO7bv93mDo-_7A6Qy6_X6LsCTFRT0rP_3mH-D-X-Dg65o?type=png)](https://mermaid.live/edit#pako:eNqFVd2K20YUfpXDXBQbLFny2rIlQmHXWyduna0Sb-LSqJixNGsLa2fMaLQ_2V1o7gstoYSQm0Ih71Ao9GHyAu0j9MxIctZeSqUbz_n5zjnf-Ua-IbFIGAmIZVkRjwU_S5dBxAEyei0KFQDL1hE3zrNMXMYrKhWcHusIgLxYLCXdrCAsFlkaz8dcMcmZehWRf3776ZfKDLUZvoCvrvRPmsEwSxlXeUR-KKH0U9pM8ts_YV0sWKwyaFf2ndDDpc42oe8-_v3HzzATcs1kaYcTHCmHxpjHRY75ddHmFoLxJOJ7Mzxh6jVncj7MRJEg8qf3bzRwZQZjxlHOJM2VLGJVSAYNvli6zZ3OtngTQZP5Ec0ojxF1Qq-Z1Kgf3mlU7YTaCca5g6KfyRHG1-V3EqKIN2puwwC6nv2dfpto__Tj7_DNIIfDcAyhwF153e7BDvS92Xd3KNMLqtj8hKlLJNNw--vb7fyVGyo3NFzHNm_b9ZoPeh_NyvyP2_xRKtklzbKqx8MM1QSdTqtssDTWNYbj4-dwD9_A7xbYtj0UXEmRzUOkhmHR6gzmbJQAjamiquLKoLq26zzs2UgwdBFjPcitFbXijeVqquOrzgFY8GJRcFVAp2s73S3VBzlMmbzQ0kPGG3qY2jc8GQcww7EfF1QmqMMRtsRZzQDH1qx0c6-lBx2ZVf3v3pjM01yh7udTJSRdsvIG_QXV8T_k9fLbifuq8VlhpcBfiqw4Z3pq13l8BOxKmVmfCpydJUAVtC-obGfpoi1RiysjxumzSYprO6YK74bQ9yJHxpmdLJDl5r729oYpbzdY1pe3T05PwykEmsRblH_pL6-68X8tUo4fEc30XtDkyAScDsOtiEZCXmreq0jcbFUvdOGRDn7OaNKeSd25Fgi7NZSUQaMZWLa1fydIiyxlmpAAPwCsRc6ZPKf6SG50VkTUiiF3JMCfCZXriET8DnM2lH8vxHmdJkWxXJHgjGY5nopNghWOU4rb_ByC_DA51KSTwOsYCBLckCsS9Pp9u-P4g17P9T1_0Pda5JoE3a498AeO0-m6Pb_n9AbeXYu8NkUd23e9Xn_g-37f6fQPPMxgSYp7elp--c0fwN2_AYbreA)
 
 ---
 
 ### Scenario 2: Multi-Node RKE2 High Availability Production Cluster with Embedded etcd (`k8s_distro = "rke2"`, `server_count = 3+`, `datastore_mode = "embedded"`)
 
-```mermaid
-flowchart TD
-    subgraph Public_Internet["🌐 Public Internet & External Clients"]
-        Client["💻 kubectl / Client"]
-        Agents["🖥️ RKE2 Worker Agent Nodes"]
-    end
-
-    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
-        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
-            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443\n• RKE2 Supervisor Port 9345"]
-        end
-
-        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
-            FW["🔥 Hetzner Firewall\n• Allow 22, 6443, 9345\n• Private CIDR 10.0.0.0/16"]
-
-            subgraph HA_Etcd_Cluster["HA Embedded etcd Control Plane Cluster (Quorum: 2/3)"]
-                CP1["k8s-ha-cp-1 (Primary / Leader)\n(cx23 - 10.0.1.10)\n• RKE2 Server & API\n• etcd Member 1 (2380)"]
-                CP2["k8s-ha-cp-2 (Secondary)\n(cx23 - 10.0.1.11)\n• RKE2 Server & API\n• etcd Member 2 (2380)"]
-                CP3["k8s-ha-cp-3 (Tertiary)\n(cx23 - 10.0.1.12)\n• RKE2 Server & API\n• etcd Member 3 (2380)"]
-            end
-        end
-
-        subgraph Persistent_Storage["💾 Dedicated Storage Layer"]
-            VOL1[("Volume 1 (10GB)\n/var/lib/rancher")]
-            VOL2[("Volume 2 (10GB)\n/var/lib/rancher")]
-            VOL3[("Volume 3 (10GB)\n/var/lib/rancher")]
-        end
-    end
-
-    Client -->|HTTPS :6443| LB
-    Agents -->|Supervisor Join :9345| LB
-    Agents -->|Kubernetes API :6443| LB
-
-    LB -->|TCP :6443 / :9345| CP1
-    LB -->|TCP :6443 / :9345| CP2
-    LB -->|TCP :6443 / :9345| CP3
-
-    CP1 <==>|etcd Peer Sync :2380| CP2
-    CP2 <==>|etcd Peer Sync :2380| CP3
-    CP3 <==>|etcd Peer Sync :2380| CP1
-
-    CP1 <--> VOL1
-    CP2 <--> VOL2
-    CP3 <--> VOL3
-
-    FW -.- Private_Network
-```
-
+[![](https://mermaid.ink/img/pako:eNqVVu1q21YYvpWX86PYYNn68pdYC46TLGncTqtNU1oNcyyd2MLykTmWkrhJYP1f2CijjP0ZDHoPg0IvpjewXcLecyS7UtMki_RHej-e5z3vl3RB_DhgxCGapnncj_lJOHU8DhDRdZwmDrBo7nGlPIniM39GRQKjXWkBsEonU0GXM3DTSRT640OeMMFZ8soj__759tdcDBsxPIC9c_lII-hHIePJyiM_ZVDyymTK-d1HmKcT5icRNHJ5ybQ3ld7K9P2Hf_7-BZ4d7ZlwHIs5E5kSnuK5vuAzHnj8q6gPWPKaMzHuR3EaINbn399IqFwMSozBnwi6SkTqJ6lgUOGTqVEtxbLFG8Q0GO_QiHIfUQd0zYRE_eO9RJVK2ChBKUso8hrsoP2GvuTgebyyyabrgN2qv5B3FeWff_4Ljjor6LmH4MZYnZZtW7lcZWWYLpk4DVexyPRdy26WqAu5KVdVhKc0YeOnLDnDzKps__Zum59cDbkaKoZeV3fDaFWvnW3_OPP_sPXfDwU7o1GUx9qLsL_ANGvqALUszEy1Yeof7j6DAosiKdN8KW5vvJf4ARY3XSWqEAc92FtMWBCwABiqoB_zRMQRuJhjBM8MofJjGot04YDZsK4fQ_WpayDcvLPSZlTzl5oBFYxwQcUam3XAaMCELEzFPzct0LKAjbqhV0tVwZog2wNZt1yugnrCMEYBiGlaHf2mAMxSACZUhgxnN8AQvsVs3IfZvJ3ZKjFbUBkxkYQ3EJv3IbZuIlb9eWezMrEKsYA8GQ-TWNApyxbJJ9hlQehj-wSQK26Yvuc_DIxXFY88j6N0wWQFDP37HXmCxikVjSicNAQO40y6Vq_7mgVf856-VsHX-r--27QUUpKtStC0R5cHo5E7BEcO0yVulkyf7U2lL6yFx3HIwZED903LI9zEcn-zbMkUIDPTwY4yG_XdTIdTkIPhpNxtYt5tYm3P5xrw3cOHjy5V47gM22a45j44snMKYPhwu521sbNutzNKzBigapMCSS4yC3i5aBv0_jFode3rdUpqZCrCgDj4bWE1smBiQeUruZBeHklmbME84uAjzvXcIx6_Qp8l5S_jeLFxE3E6nRHnhEYrfEuXATLshhRnYrGVCmwQJvpxyhPiGEZXgRDngpwTx7aadVPvdpq2ruudTle3a2RNnI5d73Tb3XZTb7YMw253r2rktaLV612j1Wx30drQTdto1wjOFw7Wk-w_Qv1OXP0HdNeHlw?type=png)](https://mermaid.live/edit#pako:eNo9UEFuwyAQ_Iq1Z2zhBAzsNb3mAxUXFDaOFQMRBSmp5b_XcdXednZ2ZjWzwCV5AoS2bW28pHidRrSxaWb3SrVgQ_Pdxp0EBmOePGDJlRgEysG9ISzvewvlRoEs4DZ6l-8WbFw3zcPFz5TCnyynOt4Ar27-2lB9eFfoY3JjduF_myl6yqdUYwHse7mbAC7wBBRH2R240VJwzrU2XDB4AWrRaaOMklwOfS-UWRl87295Z_pBKm2MUfygjsPAgPxUUj7_Jt8LWH8AlhRQJA)
 ---
 
 ### Scenario 3: High Availability Control Plane with External PostgreSQL Datastore (`datastore_mode = "external"`, `server_count = 1+`)
 
-```mermaid
-flowchart TD
-    subgraph Public_Internet["🌐 Public Internet & External Clients"]
-        Client["💻 kubectl / Client"]
-        Agents["🖥️ Worker Agent Nodes"]
-    end
-
-    subgraph Hetzner_Cloud["☁️ Hetzner Cloud Infrastructure (nbg1)"]
-        subgraph Load_Balancer_Layer["⚖️ Load Balancer Layer"]
-            LB["Hetzner Load Balancer\n(Public IP: 46.X.X.X)\n• K8s API Port 6443"]
-        end
-
-        subgraph Private_Network["🔒 Hetzner Private Network (10.0.0.0/16)"]
-            FW["🔥 Hetzner Firewall"]
-
-            subgraph Stateless_Control_Plane["Stateless Control Plane Servers"]
-                CP1["k8s-ha-cp-1\n(Dynamic IP)\nK3s/RKE2 Server"]
-                CP2["k8s-ha-cp-2\n(Dynamic IP)\nK3s/RKE2 Server"]
-                CP3["k8s-ha-cp-3\n(Dynamic IP)\nK3s/RKE2 Server"]
-            end
-
-            subgraph Datastore_Node["Dedicated HA Datastore Node"]
-                DB["k8s-ha-db-1\n(cx23 - Private IP)\n• PostgreSQL 16 Server (Port 5432)\n• Database: k8s | User: k8s"]
-            end
-        end
-
-        subgraph Persistent_Storage["💾 Storage Layer"]
-            DB_VOL[("Hetzner Cloud Volume (10GB)\nMounted at /var/lib/postgresql\nPGDATA Directory")]
-        end
-    end
-
-    Client -->|HTTPS :6443| LB
-    Agents -->|API :6443| LB
-
-    LB -->|TCP :6443| CP1
-    LB -->|TCP :6443| CP2
-    LB -->|TCP :6443| CP3
-
-    CP1 -->|PostgreSQL :5432| DB
-    CP2 -->|PostgreSQL :5432| DB
-    CP3 -->|PostgreSQL :5432| DB
-
-    DB <-->|Read/Write State| DB_VOL
-    FW -.- Private_Network
-```
+[![](https://mermaid.ink/img/pako:eNqdVd2K20YUfpXDXBQvrGz9-U-EwtrKZsM6qRq72dKomLE0awvLkjMa7a6zXkjuCy2hhJKbQCDvUCj0YfIC7SP0zEi2V062obVvpPN95ztnzs_omgRpyIhDNE3zkyBNzqOp4ycAMV2luXCAxXM_UeB5nF4GM8oFjFzJAMjyyZTT5Qy8fBJHwfhhIhhPmHjmk7_f_fRLaYaNGb6C-1fykcbQjyOWiMwnPxZS8lfYlPPrP2CeT1ggYmiU9gr1aCq9FfXNh79-_xnOUj5nvLDDYzzSTpoloZ_sJXzCxIuE8XE_TvMQZT7-9kqqlGZQZsz7nNNM8DwQOWdQSyZT46CSxlZvkNJw3KMxTQJUHdAV41L17RupKkHYgKDAior8DXrI34SvOPh-UtsU0nPAbtW_l_8DtH98-R5OOxkceQ_BS7ExLdu2KtK3zl5tGI8uqGDjx0xcYuVUIX99vT1_CUMJQ83Q6-rfMFoHn-R-fFb4f9j6H0ecXdI4VtQqeZvCUGCEmGXZuJ8mgqfx2MMDM5TaIlAioBAYMn7BePZJfDU7noGe806mzagWLDVDls1dJXSh6iardWpljSen981S5w4ZsyJj_l8ZqyJj_XeZvc5VSudSgXOZcuwfTjpGclkYBVi0EE6Odqjag8_m5_Z26YWToljBlWmBtm19kaWcMC_NxJSz4bcDMFplulBT89a0LXNDk2EnNGMOoDCs4buMcfX8-aN9cUKx01EmcJ3HQzwMnbLiYvgTytc7FsntjZ9-M3hW221TscxP0zhfMDnJD3oy5UdpnsiCUQGNC8obcTRpLIuTZs9jJHgP3KMRVhNHOcCIK58c7C_WXv7FPQWa9vX6ZDTyhuDIfVzjbhd4cWkpXG7sLbTABz2FjfreBsOpvhsy74asbUqeodBbPXRk09ZYpw3D_CLD-hdGwXF7cE9ynjAaNs54hAOktnhd9qNgHZ-BVtf2Lx9ySKY8ComDNy07JAvGF1S-kmvp5RMxYwscYwcfQ8rnPvGTG_RZ0uSHNF1s3HiaT2fEOadxhm_5MsQIbkRxmHYU7BXjfdl44himrTSIc02uiGNbzbqpdztNW9f1TqerI7oiTseud7rtbrupN1uGYbe7N4fkhYqq17tGq9nuItvQTdtoHxJcQhyUR8X3VH1Wb_4BfC9J2w?type=png)](https://mermaid.live/edit#pako:eNqdVd2K20YUfpXDXBQvWLb-_CdCYW1ls2GdVI3dbGlUzFiatYXlkTOSdtdZLyT3hZZQQslNIJB3KBT6MHmB9hF6ZiR7V062obVvpPN95ztnzs_oigRJyIhDNE3zeZDws2jm-Bwgpuskzxxg8cLnCjyLk4tgTkUGY1cyANJ8OhN0NQcvn8ZRMHnIMyY4y5755O93P_1SmmFrhq_g_qV8pDEM4ojxLPXJj4WU_BU25fz6D1jkUxZkMTRLe4V6OJPeivrmw1-__wyniVgwUdjhMR7pRprx0Od7CR-z7AVnYjKIkzxEmY-_vZIqpRmUGfM-EzTNRB5kuWBQ49OZcVBJY6c3TGg46dOY8gBVh3TNhFR9-0aqShC2ICiwoiJ_wz7yt-ErDr7Pa9tCeg7Y7cb38n-A9o8v38NJN4VD7yF4CTambdtWRfrW2asNE9E5zdjkMcsusHKqkL--3p2_hKGEoWboDfVvGu2DT3I_Oi38P-z8jyLBLmgcK2qVvEthlGGEmKXpZJDwTCTxxMMDM5TaIVAioBAYMXHORPpJfDU7noGei26qzakWrDRDls1dc7pUdZPVOrHS5pOT-2apc4eMWZEx_6-MVZGx_rvMXucqpXNphnOZCOwfTjpGclkYBVi0EI4Pb1C1B5_Nz-3fpBdOi2IFl6YF2q71RZZywrwkzWaCjb4dgtEu04WamreWbZlbmgw7pSlzAIVhA9-lTKjnzx_tixOKnY7SDNd5MsLD0BkrLoY_oXy9Y5Hc_uTpN8NntZttKpb5aRLnSyYn-UFfpvwoybksGM2geU5FM46mzVVx0vR5jATvgXs4xmriKAcYce2Tg_3F2su_uKdA077eHI_H3ggcuY8b3O0CLy4thcuNvYUW-LCvsPHA22I41XdD5t2QtUvJMxR6q4eObNoG67RlmF9kWP_CKDhuH-5JzhNGw-apiHCA1BZvyn4UrKNT0Bra_uVD6mQmopA4eNOyOlkysaTylVxJL59kc7bEMXbwMaRi4ROfX6PPivIfkmS5dRNJPpsT54zGKb7lqxAjuBHFYVrurAKbxcRAdp44htFTIsS5IpfEsa1Ww9R73Zat63q329PtOlkTp2s3ur1Or9PSW23DsDu96zp5ocLqjZ7RbnV6yDZ00zY6dYJbiJPyqPigqu_q9T_K4koq)
 
 ## Datastore Modes
 
