@@ -47,11 +47,11 @@ resource "hcloud_volume_attachment" "datastore_vol_attach" {
   automount = false
 }
 
-# Dedicated Hetzner Volume for embedded Kubernetes state persistence (/var/lib/rancher) when server_count = 1
+# Dedicated Hetzner Volume for embedded Kubernetes state persistence (/var/lib/rancher)
 # Volume name includes var.k8s_distro so changing distribution forces replacement of the storage volume
 resource "hcloud_volume" "k8s_data_vol" {
-  count     = local.use_external_datastore ? 0 : 1
-  name      = "${local.cluster_prefix}-${var.k8s_distro}-data-vol"
+  count     = local.use_external_datastore ? 0 : var.server_count
+  name      = "${local.cluster_prefix}-${var.k8s_distro}-data-vol-${count.index + 1}"
   size      = var.k8s_data_volume_size
   location  = var.location
   format    = "ext4"
@@ -59,8 +59,8 @@ resource "hcloud_volume" "k8s_data_vol" {
 }
 
 resource "hcloud_volume_attachment" "k8s_data_vol_attach" {
-  count     = local.use_external_datastore ? 0 : 1
-  volume_id = hcloud_volume.k8s_data_vol[0].id
-  server_id = hcloud_server.k8s_server[0].id
+  count     = local.use_external_datastore ? 0 : var.server_count
+  volume_id = hcloud_volume.k8s_data_vol[count.index].id
+  server_id = hcloud_server.k8s_server[count.index].id
   automount = false
 }

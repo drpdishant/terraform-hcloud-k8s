@@ -86,7 +86,7 @@ resource "hcloud_server" "k8s_server" {
     db_user              = "k8s"
     db_password          = local.k8s_db_password
     db_name              = "k8s"
-    k8s_data_volume_id   = local.use_external_datastore ? "" : hcloud_volume.k8s_data_vol[0].id
+    k8s_data_volume_id   = local.use_external_datastore ? "" : hcloud_volume.k8s_data_vol[count.index].id
     load_balancer_ip     = hcloud_load_balancer.k8s_lb.ipv4
   })
 
