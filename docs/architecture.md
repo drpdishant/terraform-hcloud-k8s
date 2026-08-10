@@ -17,7 +17,6 @@ This document details the architectural topology for each supported deployment s
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
@@ -72,7 +71,6 @@ flowchart TD
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
@@ -143,7 +141,6 @@ flowchart TD
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
@@ -211,7 +208,6 @@ flowchart TD
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS

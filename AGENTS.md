@@ -9,7 +9,6 @@ All Mermaid diagrams generated or edited in this repository MUST include the fol
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
@@ -28,7 +27,6 @@ config:
 config:
   layout: elk
   theme: base
-  look: classic
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
