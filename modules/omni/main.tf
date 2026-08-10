@@ -1,3 +1,32 @@
+# Generate TLS Private Key & Self-Signed Certificate for Sidero Omni HTTPS
+resource "tls_private_key" "omni_tls" {
+  algorithm = "RSA"
+  rsa_bits  = 2048
+}
+
+resource "tls_self_signed_cert" "omni_tls" {
+  private_key_pem = tls_private_key.omni_tls.private_key_pem
+
+  subject {
+    common_name  = "${var.cluster_prefix}-omni"
+    organization = "Sidero Labs Omni"
+  }
+
+  validity_period_hours = 87600 # 10 years
+
+  allowed_uses = [
+    "key_encipherment",
+    "digital_signature",
+    "server_auth",
+  ]
+}
+
+# Generate GPG / PGP Private Encryption Key for Sidero Omni etcd Database
+resource "tls_private_key" "omni_gpg" {
+  algorithm = "RSA"
+  rsa_bits  = 2048
+}
+
 # Dedicated Hetzner Volume for Sidero Omni Data & State Persistence
 resource "hcloud_volume" "omni_data_vol" {
   name      = "${var.cluster_prefix}-omni-data-vol"
@@ -31,6 +60,9 @@ resource "hcloud_server" "omni_server" {
     omni_volume_id = hcloud_volume.omni_data_vol.id
     cluster_prefix = var.cluster_prefix
     subnet_cidr    = var.subnetwork_cidr
+    tls_cert_pem   = tls_self_signed_cert.omni_tls.cert_pem
+    tls_key_pem    = tls_private_key.omni_tls.private_key_pem
+    gpg_key_pem    = tls_private_key.omni_gpg.private_key_pem
   })
 }
 

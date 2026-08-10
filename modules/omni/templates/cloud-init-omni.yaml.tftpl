@@ -8,9 +8,23 @@ packages:
   - gnupg
   - wireguard
   - jq
-  - openssl
 
 write_files:
+  - path: /var/lib/omni/config/tls.crt
+    permissions: '0644'
+    content: |
+      ${indent(6, tls_cert_pem)}
+
+  - path: /var/lib/omni/config/tls.key
+    permissions: '0600'
+    content: |
+      ${indent(6, tls_key_pem)}
+
+  - path: /var/lib/omni/config/omni.asc
+    permissions: '0600'
+    content: |
+      ${indent(6, gpg_key_pem)}
+
   - path: /var/lib/omni/docker-compose.yaml
     permissions: '0644'
     content: |
@@ -80,33 +94,6 @@ runcmd:
       fi
       mount "$DEV" "$MNT_DIR"
       echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
-    fi
-
-    # Generate self-signed TLS certificates required for Sidero Omni HTTPS binding
-    mkdir -p /var/lib/omni/config
-    if [ ! -f /var/lib/omni/config/tls.crt ]; then
-      echo "Generating self-signed TLS certificates for Sidero Omni..."
-      openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
-        -keyout /var/lib/omni/config/tls.key \
-        -out /var/lib/omni/config/tls.crt \
-        -subj "/CN=sidero-omni"
-      chmod 600 /var/lib/omni/config/tls.key
-      chmod 644 /var/lib/omni/config/tls.crt
-    fi
-
-    # Generate GPG encryption key required by Sidero Omni
-    if [ ! -f /var/lib/omni/config/omni.asc ]; then
-      echo "Generating GPG encryption key for Sidero Omni..."
-      gpg --batch --no-tty --gen-key << 'KEYEOF'
-    Key-Type: RSA
-    Key-Length: 2048
-    Name-Real: Sidero Omni Key
-    Name-Email: omni@localhost
-    %no-protection
-    %commit
-KEYEOF
-      gpg --batch --yes --armor --export-secret-keys > /var/lib/omni/config/omni.asc
-      chmod 600 /var/lib/omni/config/omni.asc
     fi
 
     # Launch Sidero Omni Container
