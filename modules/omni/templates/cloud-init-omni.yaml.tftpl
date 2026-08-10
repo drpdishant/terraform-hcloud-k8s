@@ -8,6 +8,8 @@ packages:
   - gnupg
   - wireguard
   - jq
+  - docker.io
+  - docker-compose-v2
 
 write_files:
   - path: /var/lib/omni/config/tls.crt
@@ -61,8 +63,14 @@ runcmd:
     set -eu
     echo "Initializing Sidero Omni Management Server..."
     
-    # Install official Docker CE via get.docker.com script
-    curl -fsSL https://get.docker.com | sh
+    # Wait for apt/dpkg locks to clear and ensure Docker is installed and active
+    export DEBIAN_FRONTEND=noninteractive
+    while fuser /var/lib/dpkg/lock >/dev/null 2>&1 || fuser /var/lib/apt/lists/lock >/dev/null 2>&1; do
+      sleep 2
+    done
+    if ! command -v docker >/dev/null 2>&1; then
+      apt-get update -y && apt-get install -y docker.io docker-compose-v2
+    fi
     systemctl enable --now docker
 
     # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
