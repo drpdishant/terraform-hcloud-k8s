@@ -16,7 +16,7 @@ write_files:
       ${indent(6, tls_cert_pem)}
 
   - path: /etc/omni-init/tls.key
-    permissions: '0600'
+    permissions: '0644'
     content: |
       ${indent(6, tls_key_pem)}
 
@@ -56,8 +56,6 @@ write_files:
   - path: /etc/omni-init/docker-compose.yaml
     permissions: '0644'
     content: |
-      version: '3.8'
-
       services:
 %{ if omni_auth_provider == "dex" ~}
         dex:
@@ -103,7 +101,6 @@ write_files:
             - --k8s-proxy-bind-addr=0.0.0.0:8100
             - --private-key-source=file:///etc/omni/omni.asc
             - --event-sink-port=8091
-            - --sqlite-storage-path=/var/lib/omni/data/omni.db
             - --initial-users=${omni_admin_email}
 %{ if omni_auth_provider == "dex" ~}
             - --auth-auth0-enabled=false
@@ -186,13 +183,13 @@ runcmd:
 
     # Populate configuration & TLS certificates on mounted volume
     mkdir -p /var/lib/omni/config /var/lib/omni/data
+    chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/data
     cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
     cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
     cp /etc/omni-init/omni.asc /var/lib/omni/config/omni.asc
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
-    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/docker-compose.yaml
-    chmod 600 /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml
+    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
 
     # Generate bcrypt password hash for Dex OIDC admin user dynamically using correct htpasswd flags (-nbB)
     DEX_HASH=$(htpasswd -nbB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
