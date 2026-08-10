@@ -39,6 +39,7 @@ write_files:
             - --machine-api-cert=/etc/omni/tls.crt
             - --machine-api-key=/etc/omni/tls.key
             - --k8s-proxy-bind-addr=0.0.0.0:8100
+            - --private-key-source=file:///etc/omni/omni.asc
 
 runcmd:
   - |
@@ -91,6 +92,21 @@ runcmd:
         -subj "/CN=sidero-omni"
       chmod 600 /var/lib/omni/config/tls.key
       chmod 644 /var/lib/omni/config/tls.crt
+    fi
+
+    # Generate GPG encryption key required by Sidero Omni
+    if [ ! -f /var/lib/omni/config/omni.asc ]; then
+      echo "Generating GPG encryption key for Sidero Omni..."
+      gpg --batch --no-tty --gen-key << 'KEYEOF'
+    Key-Type: RSA
+    Key-Length: 2048
+    Name-Real: Sidero Omni Key
+    Name-Email: omni@localhost
+    %no-protection
+    %commit
+KEYEOF
+      gpg --batch --yes --armor --export-secret-keys > /var/lib/omni/config/omni.asc
+      chmod 600 /var/lib/omni/config/omni.asc
     fi
 
     # Launch Sidero Omni Container
