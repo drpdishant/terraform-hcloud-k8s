@@ -11,6 +11,37 @@ packages:
   - jq
   - openssl
 
+write_files:
+  - path: /var/lib/omni/docker-compose.yaml
+    permissions: '0644'
+    content: |
+      version: '3.8'
+
+      services:
+        omni:
+          image: ghcr.io/siderolabs/omni:v0.32.0
+          container_name: sidero-omni
+          restart: always
+          network_mode: host
+          cap_add:
+            - NET_ADMIN
+          devices:
+            - /dev/net/tun:/dev/net/tun
+          volumes:
+            - /var/lib/omni/config:/etc/omni
+            - /var/lib/omni/data:/var/lib/omni
+          environment:
+            - OMNI_NAME=${cluster_prefix}-omni
+          command:
+            - --bind-addr=0.0.0.0:443
+            - --cert=/etc/omni/tls.crt
+            - --key=/etc/omni/tls.key
+            - --machine-api-bind-addr=0.0.0.0:8090
+            - --machine-api-cert=/etc/omni/tls.crt
+            - --machine-api-key=/etc/omni/tls.key
+            - --k8s-proxy-bind-addr=0.0.0.0:8100
+            - --event-sink-bind-addr=0.0.0.0:8091
+
 runcmd:
   - |
     set -euo pipefail
@@ -66,36 +97,7 @@ runcmd:
     apt-get update -y
     apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
-    # Configure and launch Sidero Omni Container with TLS certificate flags
-    cat << 'EOF' > /var/lib/omni/docker-compose.yaml
-version: '3.8'
-
-services:
-  omni:
-    image: ghcr.io/siderolabs/omni:v0.32.0
-    container_name: sidero-omni
-    restart: always
-    network_mode: host
-    cap_add:
-      - NET_ADMIN
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    volumes:
-      - /var/lib/omni/config:/etc/omni
-      - /var/lib/omni/data:/var/lib/omni
-    environment:
-      - OMNI_NAME=${cluster_prefix}-omni
-    command:
-      - --bind-addr=0.0.0.0:443
-      - --cert=/etc/omni/tls.crt
-      - --key=/etc/omni/tls.key
-      - --machine-api-bind-addr=0.0.0.0:8090
-      - --machine-api-cert=/etc/omni/tls.crt
-      - --machine-api-key=/etc/omni/tls.key
-      - --k8s-proxy-bind-addr=0.0.0.0:8100
-      - --event-sink-bind-addr=0.0.0.0:8091
-EOF
-
+    # Launch Sidero Omni Container
     cd /var/lib/omni
     docker compose up -d
     echo "Sidero Omni Server startup successfully triggered."
