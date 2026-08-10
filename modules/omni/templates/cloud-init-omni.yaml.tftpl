@@ -6,10 +6,11 @@ packages:
   - curl
   - ca-certificates
   - gnupg
-  - lsb-release
   - wireguard
   - jq
   - openssl
+  - docker.io
+  - docker-compose-v2
 
 write_files:
   - path: /var/lib/omni/docker-compose.yaml
@@ -45,8 +46,11 @@ write_files:
 runcmd:
   - |
     set -euo pipefail
-    echo "Initializing Sidero Omni Management Server storage, TLS certs, and kernel modules..."
+    echo "Initializing Sidero Omni Management Server..."
     
+    # Ensure Docker service is enabled and active
+    systemctl enable --now docker || true
+
     # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
     modprobe wireguard || true
     modprobe tun || true
@@ -89,13 +93,6 @@ runcmd:
       chmod 600 /var/lib/omni/config/tls.key
       chmod 644 /var/lib/omni/config/tls.crt
     fi
-
-    # Install Docker CE
-    mkdir -p /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-    apt-get update -y
-    apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
     # Launch Sidero Omni Container
     cd /var/lib/omni
