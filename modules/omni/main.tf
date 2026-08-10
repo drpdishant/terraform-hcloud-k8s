@@ -4,6 +4,9 @@ resource "random_password" "omni_admin_password" {
   special = false
 }
 
+# Generate unique Account UUID for Sidero Omni installation
+resource "random_uuid" "omni_account_id" {}
+
 locals {
   admin_password = var.omni_admin_password != "" ? var.omni_admin_password : random_password.omni_admin_password.result
 }
@@ -77,6 +80,7 @@ resource "hcloud_server" "omni_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-omni.yaml.tftpl", {
+    omni_account_id      = random_uuid.omni_account_id.result
     omni_volume_id       = hcloud_volume.omni_data_vol.id
     cluster_prefix       = var.cluster_prefix
     subnet_cidr          = var.subnetwork_cidr

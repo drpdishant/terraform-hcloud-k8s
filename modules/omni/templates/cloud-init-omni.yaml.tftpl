@@ -25,6 +25,56 @@ write_files:
     content: |
       ${indent(6, gpg_key_pem)}
 
+  - path: /etc/omni-init/omni-config.yaml
+    permissions: '0644'
+    content: |
+      account:
+        id: ${omni_account_id}
+
+      auth:
+%{ if omni_auth_provider == "dex" ~}
+        auth0:
+          enabled: false
+        oidc:
+          enabled: true
+          providerURL: https://127.0.0.1:5556
+          clientID: omni
+          clientSecret: omni-dex-secret
+          scopes:
+            - openid
+            - profile
+            - email
+%{ else ~}
+        auth0:
+          enabled: true
+          domain: ${omni_auth0_domain}
+          clientID: ${omni_auth0_client_id}
+%{ endif ~}
+        initialUsers:
+          - ${omni_admin_email}
+
+      services:
+        api:
+          endpoint: 0.0.0.0:443
+          certFile: /etc/omni/tls.crt
+          keyFile: /etc/omni/tls.key
+        machineAPI:
+          endpoint: 0.0.0.0:8090
+          certFile: /etc/omni/tls.crt
+          keyFile: /etc/omni/tls.key
+        kubernetesProxy:
+          endpoint: 0.0.0.0:8100
+
+      storage:
+        default:
+          kind: etcd
+          etcd:
+            embedded: true
+            embeddedDBPath: /var/lib/omni/data/etcd
+            privateKeySource: file:///etc/omni/omni.asc
+        sqlite:
+          path: /var/lib/omni/data/sqlite.db
+
   - path: /etc/omni-init/dex.yaml
     permissions: '0644'
     content: |
@@ -91,30 +141,7 @@ write_files:
           environment:
             - OMNI_NAME=${cluster_prefix}-omni
           command:
-            - --name=omni
-            - --bind-addr=0.0.0.0:443
-            - --cert=/etc/omni/tls.crt
-            - --key=/etc/omni/tls.key
-            - --machine-api-bind-addr=0.0.0.0:8090
-            - --machine-api-cert=/etc/omni/tls.crt
-            - --machine-api-key=/etc/omni/tls.key
-            - --k8s-proxy-bind-addr=0.0.0.0:8100
-            - --private-key-source=file:///etc/omni/omni.asc
-            - --event-sink-port=8091
-            - --initial-users=${omni_admin_email}
-%{ if omni_auth_provider == "dex" ~}
-            - --auth-auth0-enabled=false
-            - --auth-oidc-issuer-url=https://127.0.0.1:5556
-            - --auth-oidc-client-id=omni
-            - --auth-oidc-client-secret=omni-dex-secret
-            - --auth-oidc-scopes=openid
-            - --auth-oidc-scopes=profile
-            - --auth-oidc-scopes=email
-%{ else ~}
-            - --auth-auth0-enabled=true
-            - --auth-auth0-domain=${omni_auth0_domain}
-            - --auth-auth0-client-id=${omni_auth0_client_id}
-%{ endif ~}
+            - --config-path=/etc/omni/omni-config.yaml
 
 runcmd:
   - |
@@ -181,7 +208,7 @@ runcmd:
     fi
 
     # Remove any directory artifacts created by Docker Compose for missing files
-    rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml
+    rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/omni-config.yaml /var/lib/omni/config/dex.yaml
 
     # Populate configuration & TLS certificates on mounted volume
     mkdir -p /var/lib/omni/config /var/lib/omni/data
@@ -189,9 +216,10 @@ runcmd:
     cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
     cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
     cp /etc/omni-init/omni.asc /var/lib/omni/config/omni.asc
+    cp /etc/omni-init/omni-config.yaml /var/lib/omni/config/omni-config.yaml
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
-    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
+    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/omni-config.yaml /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
 
     # Generate bcrypt password hash for Dex OIDC admin user dynamically using correct htpasswd flags (-nbB)
     DEX_HASH=$(htpasswd -nbB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
