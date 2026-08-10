@@ -9,8 +9,6 @@ packages:
   - wireguard
   - jq
   - openssl
-  - docker.io
-  - docker-compose-v2
 
 write_files:
   - path: /var/lib/omni/docker-compose.yaml
@@ -48,8 +46,9 @@ runcmd:
     set -euo pipefail
     echo "Initializing Sidero Omni Management Server..."
     
-    # Ensure Docker service is enabled and active
-    systemctl enable --now docker || true
+    # Install official Docker CE via get.docker.com script
+    curl -fsSL https://get.docker.com | sh
+    systemctl enable --now docker
 
     # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
     modprobe wireguard || true
