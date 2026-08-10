@@ -13,11 +13,20 @@ packages:
 runcmd:
   - |
     set -euo pipefail
-    echo "Initializing Sidero Omni Management Server storage..."
+    echo "Initializing Sidero Omni Management Server storage and kernel modules..."
     
+    # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
+    modprobe wireguard || true
+    modprobe tun || true
+    mkdir -p /dev/net
+    if [ ! -c /dev/net/tun ]; then
+      mknod /dev/net/tun c 10 200 || true
+      chmod 0666 /dev/net/tun || true
+    fi
+
     # Mount persistent volume for Sidero Omni database & state
     MNT_DIR="/var/lib/omni"
-    mkdir -p "$MNT_DIR"
+    mkdir -p "$MNT_DIR/data" "$MNT_DIR/config"
     
     DEV="/dev/disk/by-id/scsi-0HC_Volume_${omni_volume_id}"
     for i in {1..30}; do
@@ -44,26 +53,31 @@ runcmd:
     apt-get update -y
     apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
-    # Configure and launch Sidero Omni Container
-    mkdir -p /var/lib/omni/config
+    # Configure and launch Sidero Omni Container with correct CLI flags
     cat << 'EOF' > /var/lib/omni/docker-compose.yaml
-    version: '3.8'
-    services:
-      omni:
-        image: ghcr.io/siderolabs/omni:v0.32.0
-        container_name: sidero-omni
-        restart: always
-        network_mode: host
-        volumes:
-          - /var/lib/omni/config:/etc/omni
-        environment:
-          - OMNI_NAME=${cluster_prefix}-omni
-          - OMNI_PRIVATE_IP=${subnet_cidr}
-        command:
-          - --listen-api=0.0.0.0:443
-          - --listen-k8s=0.0.0.0:8090
-          - --listen-event=0.0.0.0:8091
-    EOF
+version: '3.8'
+
+services:
+  omni:
+    image: ghcr.io/siderolabs/omni:v0.32.0
+    container_name: sidero-omni
+    restart: always
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - /var/lib/omni/config:/etc/omni
+      - /var/lib/omni/data:/var/lib/omni
+    environment:
+      - OMNI_NAME=${cluster_prefix}-omni
+    command:
+      - --bind-addr=0.0.0.0:443
+      - --siderolink-api-bind-addr=0.0.0.0:8090
+      - --k8s-proxy-bind-addr=0.0.0.0:8100
+      - --event-sink-bind-addr=0.0.0.0:8091
+EOF
 
     cd /var/lib/omni
     docker compose up -d

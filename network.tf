@@ -108,7 +108,7 @@ resource "hcloud_firewall" "k8s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
-  # Sidero Omni Machine Registration & WireGuard Tunnels (Port 8090 & 8091)
+  # Sidero Omni Machine Registration & WireGuard Tunnels (Port 8090, 8091 & 8100)
   rule {
     direction  = "in"
     protocol   = "tcp"
@@ -120,6 +120,13 @@ resource "hcloud_firewall" "k8s_fw" {
     direction  = "in"
     protocol   = "tcp"
     port       = "8091"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "8100"
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
