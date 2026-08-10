@@ -130,6 +130,22 @@ resource "hcloud_firewall" "k8s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
+  # Dex OIDC Identity Provider (Port 5556)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "5556"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # SideroLink WireGuard Tunnel (UDP Port 50180)
+  rule {
+    direction  = "in"
+    protocol   = "udp"
+    port       = "50180"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
   # Allow all internal traffic within the private network CIDR
   rule {
     direction  = "in"

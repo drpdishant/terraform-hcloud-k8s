@@ -51,10 +51,12 @@ output "talosconfig_command" {
 output "omni_server" {
   description = "Sidero Omni Management Server details (null if enable_omni = false)"
   value = var.enable_omni ? {
-    name       = module.omni[0].server_name
-    public_ip  = module.omni[0].public_ip
-    web_ui_url = module.omni[0].web_ui_url
+    name              = module.omni[0].server_name
+    public_ip         = module.omni[0].public_ip
+    web_ui_url        = module.omni[0].web_ui_url
+    admin_credentials = module.omni[0].admin_credentials
   } : null
+  sensitive = true
 }
 
 output "cluster_token" {

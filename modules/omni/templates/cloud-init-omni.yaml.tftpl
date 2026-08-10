@@ -25,17 +25,64 @@ write_files:
     content: |
       ${indent(6, gpg_key_pem)}
 
+  - path: /var/lib/omni/config/dex.yaml
+    permissions: '0644'
+    content: |
+      issuer: https://127.0.0.1:5556
+
+      storage:
+        type: memory
+
+      web:
+        https: 0.0.0.0:5556
+        tlsCert: /etc/dex/tls/tls.crt
+        tlsKey: /etc/dex/tls/tls.key
+
+      enablePasswordDB: true
+
+      staticClients:
+        - name: Omni
+          id: omni
+          secret: omni-dex-secret
+          redirectURIs:
+            - https://127.0.0.1/oidc/consume
+
+      staticPasswords:
+        - email: "${omni_admin_email}"
+          username: "admin"
+          preferredUsername: "admin"
+          hash: "__DEX_ADMIN_PASSWORD_HASH__"
+
   - path: /var/lib/omni/docker-compose.yaml
     permissions: '0644'
     content: |
       version: '3.8'
 
       services:
+%{ if omni_auth_provider == "dex" ~}
+        dex:
+          image: ghcr.io/dexidp/dex:v2.41.1
+          container_name: dex
+          restart: always
+          network_mode: host
+          volumes:
+            - /var/lib/omni/config/dex.yaml:/etc/dex/dex.yaml:ro
+            - /var/lib/omni/config:/etc/dex/tls:ro
+          command:
+            - dex
+            - serve
+            - /etc/dex/dex.yaml
+%{ endif ~}
+
         omni:
           image: ghcr.io/siderolabs/omni:v0.32.0
           container_name: sidero-omni
           restart: always
           network_mode: host
+%{ if omni_auth_provider == "dex" ~}
+          depends_on:
+            - dex
+%{ endif ~}
           cap_add:
             - NET_ADMIN
           devices:
@@ -46,6 +93,7 @@ write_files:
           environment:
             - OMNI_NAME=${cluster_prefix}-omni
           command:
+            - --name=omni
             - --bind-addr=0.0.0.0:443
             - --cert=/etc/omni/tls.crt
             - --key=/etc/omni/tls.key
@@ -54,17 +102,22 @@ write_files:
             - --machine-api-key=/etc/omni/tls.key
             - --k8s-proxy-bind-addr=0.0.0.0:8100
             - --private-key-source=file:///etc/omni/omni.asc
-%{ if omni_auth0_enabled ~}
+            - --event-sink-port=8091
+            - --sqlite-storage-path=/var/lib/omni/data/omni.db
+            - --initial-users=${omni_admin_email}
+%{ if omni_auth_provider == "dex" ~}
+            - --auth-auth0-enabled=false
+            - --auth-oidc-enabled=true
+            - --auth-oidc-provider-url=https://127.0.0.1:5556
+            - --auth-oidc-client-id=omni
+            - --auth-oidc-client-secret=omni-dex-secret
+            - --auth-oidc-scopes=openid
+            - --auth-oidc-scopes=profile
+            - --auth-oidc-scopes=email
+%{ else ~}
             - --auth-auth0-enabled=true
-%{ if omni_auth0_domain != "" ~}
             - --auth-auth0-domain=${omni_auth0_domain}
-%{ endif ~}
-%{ if omni_auth0_client_id != "" ~}
             - --auth-auth0-client-id=${omni_auth0_client_id}
-%{ endif ~}
-%{ endif ~}
-%{ if omni_initial_users != "" ~}
-            - --initial-users=${omni_initial_users}
 %{ endif ~}
 
 runcmd:
@@ -81,7 +134,7 @@ runcmd:
 
     # Add Docker's official GPG key and Apt repository:
     apt-get update -y
-    apt-get install -y ca-certificates curl
+    apt-get install -y ca-certificates curl apache2-utils
     install -m 0755 -d /etc/apt/keyrings
     curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
     chmod a+r /etc/apt/keyrings/docker.asc
@@ -99,6 +152,11 @@ runcmd:
     apt-get update -y
     apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     systemctl enable --now docker
+
+    # Generate bcrypt password hash for Dex OIDC admin user dynamically
+    DEX_HASH=$(htpasswd -BnB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
+    ESCAPED_HASH=$(echo "$DEX_HASH" | sed 's/\$/\\$$/g')
+    sed -i "s|__DEX_ADMIN_PASSWORD_HASH__|$ESCAPED_HASH|g" /var/lib/omni/config/dex.yaml
 
     # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
     modprobe wireguard || true
@@ -131,7 +189,7 @@ runcmd:
       echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
     fi
 
-    # Launch Sidero Omni Container
+    # Launch Sidero Omni & Dex Containers
     cd /var/lib/omni
     docker compose up -d
-    echo "Sidero Omni Server startup successfully triggered."
+    echo "Sidero Omni & Dex OIDC Server startup successfully triggered."

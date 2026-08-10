@@ -88,10 +88,11 @@ module "omni" {
   network_id           = hcloud_network.k8s_net.id
   subnetwork_cidr      = var.subnetwork_cidr
   omni_volume_size     = var.omni_volume_size
-  omni_auth0_enabled   = var.omni_auth0_enabled
+  omni_auth_provider   = var.omni_auth_provider
+  omni_admin_email     = var.omni_admin_email
+  omni_admin_password  = var.omni_admin_password
   omni_auth0_domain    = var.omni_auth0_domain
   omni_auth0_client_id = var.omni_auth0_client_id
-  omni_initial_users   = var.omni_initial_users
 }
 
 # Common Control Plane Server Instance(s)

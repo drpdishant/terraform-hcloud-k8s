@@ -46,26 +46,33 @@ variable "omni_volume_size" {
   default     = 20
 }
 
-variable "omni_auth0_enabled" {
-  description = "Enable Auth0 authentication provider for Sidero Omni"
-  type        = bool
-  default     = true
+variable "omni_admin_email" {
+  description = "Admin user email address for Dex OIDC and Sidero Omni initial user"
+  type        = string
+  default     = "admin@omni.internal"
+}
+
+variable "omni_admin_password" {
+  description = "Admin user password for Dex OIDC login (leave empty to auto-generate)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_auth_provider" {
+  description = "Authentication provider mode: 'dex' (inbuilt self-hosted Dex OIDC) or 'auth0'"
+  type        = string
+  default     = "dex"
 }
 
 variable "omni_auth0_domain" {
-  description = "Auth0 domain URL for Sidero Omni authentication"
+  description = "Auth0 domain URL (required if omni_auth_provider = 'auth0')"
   type        = string
   default     = ""
 }
 
 variable "omni_auth0_client_id" {
-  description = "Auth0 Client ID for Sidero Omni authentication"
+  description = "Auth0 Client ID (required if omni_auth_provider = 'auth0')"
   type        = string
   default     = ""
-}
-
-variable "omni_initial_users" {
-  description = "Comma-separated list of initial administrator user emails for Sidero Omni"
-  type        = string
-  default     = "admin@example.com"
 }

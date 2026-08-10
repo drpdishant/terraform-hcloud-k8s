@@ -1,4 +1,14 @@
-# Generate TLS Private Key & Self-Signed Certificate for Sidero Omni HTTPS
+# Generate Dex OIDC Admin Password if not explicitly provided
+resource "random_password" "omni_admin_password" {
+  length  = 20
+  special = false
+}
+
+locals {
+  admin_password = var.omni_admin_password != "" ? var.omni_admin_password : random_password.omni_admin_password.result
+}
+
+# Generate TLS Private Key & Self-Signed Certificate for Sidero Omni & Dex HTTPS
 resource "tls_private_key" "omni_tls" {
   algorithm = "RSA"
   rsa_bits  = 2048
@@ -11,6 +21,16 @@ resource "tls_self_signed_cert" "omni_tls" {
     common_name  = "${var.cluster_prefix}-omni"
     organization = "Sidero Labs Omni"
   }
+
+  ip_addresses = [
+    "127.0.0.1"
+  ]
+
+  dns_names = [
+    "omni.internal",
+    "auth.internal",
+    "localhost"
+  ]
 
   validity_period_hours = 87600 # 10 years
 
@@ -57,16 +77,17 @@ resource "hcloud_server" "omni_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-omni.yaml.tftpl", {
-    omni_volume_id     = hcloud_volume.omni_data_vol.id
-    cluster_prefix     = var.cluster_prefix
-    subnet_cidr        = var.subnetwork_cidr
-    tls_cert_pem       = tls_self_signed_cert.omni_tls.cert_pem
-    tls_key_pem        = tls_private_key.omni_tls.private_key_pem
-    gpg_key_pem        = tls_private_key.omni_gpg.private_key_pem
-    omni_auth0_enabled  = var.omni_auth0_enabled
-    omni_auth0_domain   = var.omni_auth0_domain
-    omni_auth0_client_id = var.omni_auth0_client_id
-    omni_initial_users  = var.omni_initial_users
+    omni_volume_id       = hcloud_volume.omni_data_vol.id
+    cluster_prefix       = var.cluster_prefix
+    subnet_cidr          = var.subnetwork_cidr
+    tls_cert_pem         = tls_self_signed_cert.omni_tls.cert_pem
+    tls_key_pem          = tls_private_key.omni_tls.private_key_pem
+    gpg_key_pem          = tls_private_key.omni_gpg.private_key_pem
+    omni_auth_provider   = var.omni_auth_provider
+    omni_admin_email     = var.omni_admin_email
+    omni_admin_password  = local.admin_password
+    omni_auth0_domain    = var.omni_auth0_domain
+    omni_auth0_client_id  = var.omni_auth0_client_id
   })
 }
 

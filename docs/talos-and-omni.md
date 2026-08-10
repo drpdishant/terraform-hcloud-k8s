@@ -31,31 +31,39 @@ server_count = 3
 
 ---
 
-## 2. Sidero Omni Management Server (`enable_omni = true`)
+## 2. Self-Hosted Sidero Omni Management Server (`enable_omni = true`)
 
-Sidero Omni is the centralized SaaS/Self-hosted management platform for Talos Linux clusters. Enabling `enable_omni = true` provisions a dedicated, persistent Omni management server instance on Hetzner Cloud.
+Sidero Omni is the centralized management platform for Talos Linux clusters. Setting `enable_omni = true` provisions a dedicated, persistent Omni management server instance with built-in **Dex OIDC** authentication on Hetzner Cloud based on the official [Sidero Labs On-Prem Guide](https://docs.siderolabs.com/omni/self-hosted/run-omni-on-prem).
 
 ### Enabling Omni in `terraform.tfvars`:
 ```hcl
-k8s_distro       = "talos"
-server_count     = 3
-enable_omni      = true
-omni_server_type = "cx23"
-omni_volume_size = 20
+k8s_distro          = "talos"
+server_count        = 3
+enable_omni         = true
+omni_server_type    = "cx23"
+omni_volume_size    = 20
+omni_auth_provider  = "dex"                 # Built-in self-hosted Dex OIDC (or "auth0")
+omni_admin_email    = "admin@omni.internal" # Initial admin login email
 ```
 
 ### Architecture & Network Ports:
 - **Server Instance**: `hcloud_server.omni_server` (`cx23`)
 - **Storage**: 20GB persistent Hetzner Cloud Volume mounted at `/var/lib/omni`
-- **Container Stack**: `siderolabs/omni:v0.32.0` container managed via Docker Compose
+- **Container Stack**: `ghcr.io/siderolabs/omni:v0.32.0` + `ghcr.io/dexidp/dex:v2.41.1` managed via Docker Compose
 - **Web Console URL**: `https://<OMNI_SERVER_PUBLIC_IP>:443`
-- **Machine Registration Ports**: `8090` (Registration) & `8091` (Event Tunnel)
+- **Network Ports**:
+  - `443` TCP (Omni UI and API)
+  - `8090` TCP (SideroLink Machine API)
+  - `8091` TCP (Event Sink)
+  - `8100` TCP (Kubernetes Proxy)
+  - `5556` TCP (Dex OIDC Identity Provider)
+  - `50180` UDP (WireGuard SideroLink Tunnel)
 
-### Sidero Omni Setup Steps:
+### Sidero Omni Setup & Access:
 
-1. Retrieve the Omni Management Console URL from Terraform outputs:
+1. Retrieve the Omni Management Console URL and initial Admin Credentials from Terraform outputs:
    ```bash
    terraform output omni_server
    ```
 2. Open `https://<OMNI_SERVER_PUBLIC_IP>:443` in your browser.
-3. Complete initial admin account registration to manage your Talos Linux clusters.
+3. Sign in using your configured `omni_admin_email` and auto-generated `admin_credentials.password`.

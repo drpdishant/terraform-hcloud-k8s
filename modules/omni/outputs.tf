@@ -17,3 +17,12 @@ output "web_ui_url" {
   description = "Web Management Console URL for Sidero Omni"
   value       = "https://${hcloud_server.omni_server.ipv4_address}"
 }
+
+output "admin_credentials" {
+  description = "Admin login credentials for Sidero Omni & Dex OIDC"
+  value = {
+    email    = var.omni_admin_email
+    password = local.admin_password
+  }
+  sensitive = true
+}
