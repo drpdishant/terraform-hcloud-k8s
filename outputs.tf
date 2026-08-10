@@ -40,7 +40,21 @@ output "ssh_private_key" {
 
 output "kubeconfig_command" {
   description = "Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP"
-  value       = "ssh root@${hcloud_server.k8s_server[0].ipv4_address} '${var.k8s_distro == "k3s" ? module.k3s[0].kubeconfig_command : module.rke2[0].kubeconfig_command}' | sed 's/127.0.0.1/${hcloud_load_balancer.k8s_lb.ipv4}/g' > ~/.kube/config-${var.k8s_distro}-hetzner"
+  value       = var.k8s_distro == "talos" ? module.talos[0].kubeconfig_command : "ssh root@${hcloud_server.k8s_server[0].ipv4_address} '${var.k8s_distro == "k3s" ? module.k3s[0].kubeconfig_command : module.rke2[0].kubeconfig_command}' | sed 's/127.0.0.1/${hcloud_load_balancer.k8s_lb.ipv4}/g' > ~/.kube/config-${var.k8s_distro}-hetzner"
+}
+
+output "talosconfig_command" {
+  description = "Command to generate and fetch talosctl configuration when using Talos Linux distribution"
+  value       = var.k8s_distro == "talos" ? module.talos[0].talosconfig_command : "N/A (Active distribution is ${var.k8s_distro})"
+}
+
+output "omni_server" {
+  description = "Sidero Omni Management Server details (null if enable_omni = false)"
+  value = var.enable_omni ? {
+    name       = module.omni[0].server_name
+    public_ip  = module.omni[0].public_ip
+    web_ui_url = module.omni[0].web_ui_url
+  } : null
 }
 
 output "cluster_token" {
@@ -51,12 +65,12 @@ output "cluster_token" {
 
 output "agent_join_command" {
   description = "Full command to join a worker node (agent) to the cluster via Load Balancer"
-  value       = var.k8s_distro == "k3s" ? module.k3s[0].agent_join_command : module.rke2[0].agent_join_command
+  value       = var.k8s_distro == "k3s" ? module.k3s[0].agent_join_command : (var.k8s_distro == "rke2" ? module.rke2[0].agent_join_command : module.talos[0].agent_join_command)
   sensitive   = true
 }
 
 output "agent_task_command" {
   description = "Go-task command format to launch an agent node using Incus"
-  value       = var.k8s_distro == "k3s" ? module.k3s[0].agent_task_command : module.rke2[0].agent_task_command
+  value       = var.k8s_distro == "k3s" ? module.k3s[0].agent_task_command : (var.k8s_distro == "rke2" ? module.rke2[0].agent_task_command : module.talos[0].agent_task_command)
   sensitive   = true
 }

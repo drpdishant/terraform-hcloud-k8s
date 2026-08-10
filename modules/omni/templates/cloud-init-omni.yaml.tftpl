@@ -1,0 +1,70 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - wireguard
+  - jq
+
+runcmd:
+  - |
+    set -euo pipefail
+    echo "Initializing Sidero Omni Management Server storage..."
+    
+    # Mount persistent volume for Sidero Omni database & state
+    MNT_DIR="/var/lib/omni"
+    mkdir -p "$MNT_DIR"
+    
+    DEV="/dev/disk/by-id/scsi-0HC_Volume_${omni_volume_id}"
+    for i in {1..30}; do
+      if [ -b "$DEV" ]; then
+        echo "Found volume device: $DEV"
+        break
+      fi
+      sleep 1
+    done
+    
+    if [ -b "$DEV" ]; then
+      if ! blkid "$DEV" | grep -q "ext4"; then
+        echo "Formatting volume $DEV with ext4..."
+        mkfs.ext4 -F "$DEV"
+      fi
+      mount "$DEV" "$MNT_DIR"
+      echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
+    fi
+
+    # Install Docker CE
+    mkdir -p /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+    apt-get update -y
+    apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+    # Configure and launch Sidero Omni Container
+    mkdir -p /var/lib/omni/config
+    cat << 'EOF' > /var/lib/omni/docker-compose.yaml
+    version: '3.8'
+    services:
+      omni:
+        image: ghcr.io/siderolabs/omni:v0.32.0
+        container_name: sidero-omni
+        restart: always
+        network_mode: host
+        volumes:
+          - /var/lib/omni/config:/etc/omni
+        environment:
+          - OMNI_NAME=${cluster_prefix}-omni
+          - OMNI_PRIVATE_IP=${subnet_cidr}
+        command:
+          - --listen-api=0.0.0.0:443
+          - --listen-k8s=0.0.0.0:8090
+          - --listen-event=0.0.0.0:8091
+    EOF
+
+    cd /var/lib/omni
+    docker compose up -d
+    echo "Sidero Omni Server startup successfully triggered."

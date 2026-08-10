@@ -58,6 +58,38 @@ module "rke2" {
   k8s_data_volume_ids    = [for v in hcloud_volume.k8s_data_vol : v.id]
 }
 
+# Talos Submodule Call
+module "talos" {
+  count  = var.k8s_distro == "talos" ? 1 : 0
+  source = "./modules/talos"
+
+  load_balancer_id    = hcloud_load_balancer.k8s_lb.id
+  server_count        = var.server_count
+  cluster_name        = var.cluster_name
+  cluster_token       = local.k8s_cluster_token
+  load_balancer_ip    = hcloud_load_balancer.k8s_lb.ipv4
+  enable_omni         = var.enable_omni
+  omni_ip             = var.enable_omni ? module.omni[0].public_ip : ""
+  talos_version       = var.talos_version
+  k8s_data_volume_ids = [for v in hcloud_volume.k8s_data_vol : v.id]
+}
+
+# Sidero Omni Submodule Call
+module "omni" {
+  count  = var.enable_omni ? 1 : 0
+  source = "./modules/omni"
+
+  cluster_prefix   = local.cluster_prefix
+  location         = var.location
+  omni_server_type = var.omni_server_type
+  os_image         = var.os_image
+  ssh_key_id       = hcloud_ssh_key.main.id
+  firewall_id      = hcloud_firewall.k8s_fw.id
+  network_id       = hcloud_network.k8s_net.id
+  subnetwork_cidr  = var.subnetwork_cidr
+  omni_volume_size = var.omni_volume_size
+}
+
 # Common Control Plane Server Instance(s)
 resource "hcloud_server" "k8s_server" {
   count        = var.server_count
@@ -73,7 +105,7 @@ resource "hcloud_server" "k8s_server" {
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
-  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : module.rke2[0].user_data[count.index]
+  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : module.talos[0].user_data[count.index])
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
@@ -118,12 +150,23 @@ echo "  ${module.rke2[0].agent_join_command}"
 echo ""
 echo "  Go-Task Incus RKE2 Agent Up Command:"
 echo "  ${module.rke2[0].agent_task_command}"
+%{else}%{if var.k8s_distro == "talos"~}
+echo "  Talos API Endpoint:"
+echo "  https://${hcloud_load_balancer.k8s_lb.ipv4}:50000"
+echo ""
+echo "  Talosctl Kubeconfig Command:"
+echo "  ${module.talos[0].kubeconfig_command}"
 %{else~}
 echo "  Full K3s Agent Join Command:"
 echo "  ${module.k3s[0].agent_join_command}"
 echo ""
 echo "  Go-Task Incus K3s Agent Up Command:"
 echo "  ${module.k3s[0].agent_task_command}"
+%{endif}%{endif~}
+%{if var.enable_omni~}
+echo ""
+echo "  Sidero Omni Web Management Console:"
+echo "  ${module.omni[0].web_ui_url}"
 %{endif~}
 echo "=========================================================================="
 echo ""

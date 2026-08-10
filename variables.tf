@@ -67,19 +67,43 @@ variable "k8s_data_volume_size" {
 }
 
 variable "k8s_distro" {
-  description = "Kubernetes server distribution ('k3s' or 'rke2')"
+  description = "Kubernetes server distribution ('k3s', 'rke2', or 'talos')"
   type        = string
   default     = "k3s"
   validation {
-    condition     = contains(["k3s", "rke2"], var.k8s_distro)
-    error_message = "k8s_distro must be either 'k3s' or 'rke2'."
+    condition     = contains(["k3s", "rke2", "talos"], var.k8s_distro)
+    error_message = "k8s_distro must be one of 'k3s', 'rke2', or 'talos'."
   }
 }
 
 variable "k8s_version" {
-  description = "Kubernetes release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1) or update channel (stable, latest)"
+  description = "Kubernetes release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1, v1.30.0) or update channel (stable, latest)"
   type        = string
   default     = "v1.36.2+k3s1"
+}
+
+variable "talos_version" {
+  description = "Talos Linux release version (e.g., v1.8.0)"
+  type        = string
+  default     = "v1.8.0"
+}
+
+variable "enable_omni" {
+  description = "Set to true to provision a dedicated Sidero Omni management server instance for Talos cluster management"
+  type        = bool
+  default     = false
+}
+
+variable "omni_server_type" {
+  description = "Hetzner Cloud server type for the Sidero Omni management server"
+  type        = string
+  default     = "cx23"
+}
+
+variable "omni_volume_size" {
+  description = "Size of the Hetzner Cloud Volume (in GB) for Sidero Omni data persistence"
+  type        = number
+  default     = 20
 }
 
 variable "flannel_backend" {

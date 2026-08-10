@@ -1,0 +1,27 @@
+#psk
+# Talos Linux Machine Configuration
+version: v1alpha1
+machine:
+  type: controlplane
+  certSANs:
+    - "${load_balancer_ip}"
+  kubelet:
+    extraArgs:
+      rotate-server-certificates: true
+  network:
+    interfaces:
+      - interface: eth0
+        dhcp: true
+%{ if enable_omni ~}
+  registrations:
+    - account: default
+      endpoint: "https://${omni_ip}:8090"
+%{ endif ~}
+cluster:
+  clusterName: "${cluster_name}"
+  controlPlane:
+    endpoint: "https://${load_balancer_ip}:6443"
+  network:
+    cni:
+      name: custom
+  token: "${cluster_token}"

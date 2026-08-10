@@ -78,6 +78,51 @@ resource "hcloud_firewall" "k8s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
+  # Talos Linux API Access (Port 50000 & 50001)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "50000"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "50001"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # Sidero Omni Web UI & API (Port 80 & 443)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "80"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "443"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  # Sidero Omni Machine Registration & WireGuard Tunnels (Port 8090 & 8091)
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "8090"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "8091"
+    source_ips = ["0.0.0.0/0", "::/0"]
+  }
+
   # Allow all internal traffic within the private network CIDR
   rule {
     direction  = "in"
