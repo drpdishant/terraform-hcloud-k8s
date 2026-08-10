@@ -6,7 +6,7 @@ All Mermaid diagrams in this repository MUST include the following default YAML 
 ---
 config:
   layout: elk
-  theme: base
+  theme: default
   elk:
     mergeEdges: true
     nodePlacementStrategy: LINEAR_SEGMENTS
