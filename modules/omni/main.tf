@@ -57,12 +57,16 @@ resource "hcloud_server" "omni_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-omni.yaml.tftpl", {
-    omni_volume_id = hcloud_volume.omni_data_vol.id
-    cluster_prefix = var.cluster_prefix
-    subnet_cidr    = var.subnetwork_cidr
-    tls_cert_pem   = tls_self_signed_cert.omni_tls.cert_pem
-    tls_key_pem    = tls_private_key.omni_tls.private_key_pem
-    gpg_key_pem    = tls_private_key.omni_gpg.private_key_pem
+    omni_volume_id     = hcloud_volume.omni_data_vol.id
+    cluster_prefix     = var.cluster_prefix
+    subnet_cidr        = var.subnetwork_cidr
+    tls_cert_pem       = tls_self_signed_cert.omni_tls.cert_pem
+    tls_key_pem        = tls_private_key.omni_tls.private_key_pem
+    gpg_key_pem        = tls_private_key.omni_gpg.private_key_pem
+    omni_auth0_enabled  = var.omni_auth0_enabled
+    omni_auth0_domain   = var.omni_auth0_domain
+    omni_auth0_client_id = var.omni_auth0_client_id
+    omni_initial_users  = var.omni_initial_users
   })
 }
 

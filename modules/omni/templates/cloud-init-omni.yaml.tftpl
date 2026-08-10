@@ -56,6 +56,18 @@ write_files:
             - --machine-api-key=/etc/omni/tls.key
             - --k8s-proxy-bind-addr=0.0.0.0:8100
             - --private-key-source=file:///etc/omni/omni.asc
+%{ if omni_auth0_enabled ~}
+            - --auth-auth0-enabled=true
+%{ if omni_auth0_domain != "" ~}
+            - --auth-auth0-domain=${omni_auth0_domain}
+%{ endif ~}
+%{ if omni_auth0_client_id != "" ~}
+            - --auth-auth0-client-id=${omni_auth0_client_id}
+%{ endif ~}
+%{ endif ~}
+%{ if omni_initial_users != "" ~}
+            - --initial-users=${omni_initial_users}
+%{ endif ~}
 
 runcmd:
   - |

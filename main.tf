@@ -79,15 +79,19 @@ module "omni" {
   count  = var.enable_omni ? 1 : 0
   source = "./modules/omni"
 
-  cluster_prefix   = local.cluster_prefix
-  location         = var.location
-  omni_server_type = var.omni_server_type
-  os_image         = var.os_image
-  ssh_key_id       = hcloud_ssh_key.main.id
-  firewall_id      = hcloud_firewall.k8s_fw.id
-  network_id       = hcloud_network.k8s_net.id
-  subnetwork_cidr  = var.subnetwork_cidr
-  omni_volume_size = var.omni_volume_size
+  cluster_prefix       = local.cluster_prefix
+  location             = var.location
+  omni_server_type     = var.omni_server_type
+  os_image             = var.os_image
+  ssh_key_id           = hcloud_ssh_key.main.id
+  firewall_id          = hcloud_firewall.k8s_fw.id
+  network_id           = hcloud_network.k8s_net.id
+  subnetwork_cidr      = var.subnetwork_cidr
+  omni_volume_size     = var.omni_volume_size
+  omni_auth0_enabled   = var.omni_auth0_enabled
+  omni_auth0_domain    = var.omni_auth0_domain
+  omni_auth0_client_id = var.omni_auth0_client_id
+  omni_initial_users   = var.omni_initial_users
 }
 
 # Common Control Plane Server Instance(s)
