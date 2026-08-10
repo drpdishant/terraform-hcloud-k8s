@@ -10,22 +10,22 @@ packages:
   - jq
 
 write_files:
-  - path: /var/lib/omni/config/tls.crt
+  - path: /etc/omni-init/tls.crt
     permissions: '0644'
     content: |
       ${indent(6, tls_cert_pem)}
 
-  - path: /var/lib/omni/config/tls.key
+  - path: /etc/omni-init/tls.key
     permissions: '0600'
     content: |
       ${indent(6, tls_key_pem)}
 
-  - path: /var/lib/omni/config/omni.asc
+  - path: /etc/omni-init/omni.asc
     permissions: '0600'
     content: |
       ${indent(6, gpg_key_pem)}
 
-  - path: /var/lib/omni/config/dex.yaml
+  - path: /etc/omni-init/dex.yaml
     permissions: '0644'
     content: |
       issuer: https://127.0.0.1:5556
@@ -53,7 +53,7 @@ write_files:
           preferredUsername: "admin"
           hash: "__DEX_ADMIN_PASSWORD_HASH__"
 
-  - path: /var/lib/omni/docker-compose.yaml
+  - path: /etc/omni-init/docker-compose.yaml
     permissions: '0644'
     content: |
       version: '3.8'
@@ -153,11 +153,6 @@ runcmd:
     apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
     systemctl enable --now docker
 
-    # Generate bcrypt password hash for Dex OIDC admin user dynamically
-    DEX_HASH=$(htpasswd -BnB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
-    ESCAPED_HASH=$(echo "$DEX_HASH" | sed 's/\$/\\$$/g')
-    sed -i "s|__DEX_ADMIN_PASSWORD_HASH__|$ESCAPED_HASH|g" /var/lib/omni/config/dex.yaml
-
     # Load required kernel modules and prepare TUN device for WireGuard/SideroLink
     modprobe wireguard || true
     modprobe tun || true
@@ -167,9 +162,9 @@ runcmd:
       chmod 0666 /dev/net/tun || true
     fi
 
-    # Mount persistent volume for Sidero Omni database & state
+    # Mount persistent volume for Sidero Omni database & state FIRST
     MNT_DIR="/var/lib/omni"
-    mkdir -p "$MNT_DIR/data" "$MNT_DIR/config"
+    mkdir -p "$MNT_DIR"
     
     DEV="/dev/disk/by-id/scsi-0HC_Volume_${omni_volume_id}"
     for i in {1..30}; do
@@ -188,6 +183,21 @@ runcmd:
       mount "$DEV" "$MNT_DIR"
       echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
     fi
+
+    # Populate configuration & TLS certificates on mounted volume
+    mkdir -p /var/lib/omni/config /var/lib/omni/data
+    cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
+    cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
+    cp /etc/omni-init/omni.asc /var/lib/omni/config/omni.asc
+    cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
+    cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
+    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/docker-compose.yaml
+    chmod 600 /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml
+
+    # Generate bcrypt password hash for Dex OIDC admin user dynamically using correct htpasswd flags (-nbB)
+    DEX_HASH=$(htpasswd -nbB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
+    ESCAPED_HASH=$(echo "$DEX_HASH" | sed 's/\$/\\$$/g')
+    sed -i "s|__DEX_ADMIN_PASSWORD_HASH__|$ESCAPED_HASH|g" /var/lib/omni/config/dex.yaml
 
     # Launch Sidero Omni & Dex Containers
     cd /var/lib/omni
