@@ -39,11 +39,11 @@ write_files:
             - --machine-api-cert=/etc/omni/tls.crt
             - --machine-api-key=/etc/omni/tls.key
             - --k8s-proxy-bind-addr=0.0.0.0:8100
-            - --event-sink-bind-addr=0.0.0.0:8091
 
 runcmd:
   - |
-    set -euo pipefail
+    #!/usr/bin/env bash
+    set -eu
     echo "Initializing Sidero Omni Management Server..."
     
     # Install official Docker CE via get.docker.com script
