@@ -13,6 +13,19 @@ This document details the architectural topology for each supported deployment s
 - **Network**: Static Private IP (`10.0.1.10`) bound to Hetzner Private Network (`10.0.0.0/16`)
 
 ```mermaid
+---
+config:
+  layout: elk
+  theme: base
+  look: classic
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
 flowchart TD
     subgraph Public_Internet["🌐 Public Internet & External Clients"]
         Client["💻 kubectl / Client"]
@@ -55,6 +68,19 @@ flowchart TD
 - **Network**: Dynamic Private IPs (`10.0.1.X`) with 1-node fault tolerance and zero-downtime rolling updates
 
 ```mermaid
+---
+config:
+  layout: elk
+  theme: base
+  look: classic
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
 flowchart TD
     subgraph Public_Internet["🌐 Public Internet & External Clients"]
         Client["💻 kubectl / Client"]
@@ -113,6 +139,19 @@ flowchart TD
 - **Network**: Stateless control plane nodes with dynamic private IPs
 
 ```mermaid
+---
+config:
+  layout: elk
+  theme: base
+  look: classic
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
 flowchart TD
     subgraph Public_Internet["🌐 Public Internet & External Clients"]
         Client["💻 kubectl / Client"]
@@ -168,6 +207,19 @@ flowchart TD
 - **Ports**: 6443 (Kubernetes API), 50000 (Talos API), 443 (Omni Web UI), 8090/8091 (Machine Registration WireGuard event tunnels)
 
 ```mermaid
+---
+config:
+  layout: elk
+  theme: base
+  look: classic
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
 flowchart TD
     subgraph Public_Internet["🌐 Public Internet & Admin Console"]
         Admin["💻 Administrator / talosctl / kubectl"]
