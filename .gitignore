@@ -12,6 +12,10 @@ crash.*.log
 # Exclude sensitive tfvars
 *.tfvars
 !terraform.tfvars.example
+!tests/configs/*.tfvars
+
+# Test temporary artifacts
+tests/.tmp/
 
 # Override files
 override.tf

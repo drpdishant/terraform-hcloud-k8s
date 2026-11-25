@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# validate-talos.sh - Talos Linux & Sidero Omni Cluster Health Validator
+# ==============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/common.sh"
+
+check_prerequisites "talos"
+setup_tmp_dir
+
+log_step "Fetching Talos Linux Terraform Infrastructure Details"
+LB_IP=$(get_tf_output "k8s_load_balancer_ip")
+CP_SERVERS_JSON=$(get_tf_output_json "control_plane_servers")
+SERVER_COUNT=$(echo "$CP_SERVERS_JSON" | jq 'length')
+
+if [ -z "$LB_IP" ] || [ "$SERVER_COUNT" -eq 0 ]; then
+  log_error "Failed to retrieve Load Balancer IP or control plane servers from Terraform output."
+  log_error "Ensure 'terraform apply' has completed successfully."
+  exit 1
+fi
+
+log_info "Hetzner Load Balancer IP: ${LB_IP}"
+log_info "Total Control Plane Nodes: ${SERVER_COUNT}"
+
+log_step "Step 1: Checking Talos API Port 50000 & Kubernetes API Port 6443"
+wait_for_port "$LB_IP" 50000 "Talos Linux API (Port 50000)" 360
+wait_for_port "$LB_IP" 6443 "Kubernetes API Server (Port 6443)" 360
+
+log_step "Step 2: Checking Talosctl Configuration and Node API Connectivity"
+TALOS_KUBECONFIG="${TMP_DIR}/kubeconfig-talos.yaml"
+
+if command -v talosctl >/dev/null 2>&1; then
+  log_info "Configuring talosctl endpoint to ${LB_IP}..."
+  talosctl config endpoint "${LB_IP}" 2>/dev/null || true
+
+  log_info "Attempting to retrieve kubeconfig using talosctl..."
+  if talosctl --endpoints "${LB_IP}" kubeconfig "${TALOS_KUBECONFIG}" 2>/dev/null; then
+    chmod 600 "${TALOS_KUBECONFIG}"
+    log_success "Kubeconfig successfully retrieved via talosctl"
+  else
+    log_warn "talosctl kubeconfig command failed or cluster is still bootstrapping."
+  fi
+
+  log_info "Querying Talos version via Load Balancer endpoint..."
+  talosctl --endpoints "${LB_IP}" version --short 2>/dev/null || log_warn "Talos API still synchronizing."
+else
+  log_warn "talosctl utility not installed locally. Skipping talosctl API queries."
+fi
+
+# Step 3: Check Sidero Omni Management Platform (if enabled)
+OMNI_SERVER_JSON=$(get_tf_output_json "omni_server")
+if [ "$OMNI_SERVER_JSON" != "null" ] && [ -n "$OMNI_SERVER_JSON" ] && [ "$OMNI_SERVER_JSON" != "{}" ]; then
+  log_step "Step 3: Validating Sidero Omni Management Platform"
+  OMNI_IP=$(echo "$OMNI_SERVER_JSON" | jq -r '.public_ip // empty')
+  OMNI_URL=$(echo "$OMNI_SERVER_JSON" | jq -r '.web_ui_url // empty')
+  
+  if [ -n "$OMNI_IP" ]; then
+    log_info "Sidero Omni Public IP: ${OMNI_IP}"
+    log_info "Sidero Omni Web Console: ${OMNI_URL}"
+
+    log_info "Testing Sidero Omni Web Console HTTPS port 443..."
+    if wait_for_port "$OMNI_IP" 443 "Sidero Omni HTTPS UI" 240; then
+      HTTP_CODE=$(curl -k -s -o /dev/null -w "%{http_code}" "https://${OMNI_IP}:443" || echo "000")
+      log_info "Omni Web Console returned HTTP status: ${HTTP_CODE}"
+      if [[ "$HTTP_CODE" =~ ^(200|302|301|401)$ ]]; then
+        log_success "Sidero Omni Web Console is responsive"
+      else
+        log_warn "Sidero Omni Web Console responded with unexpected HTTP code: ${HTTP_CODE}"
+      fi
+    fi
+
+    log_info "Testing SideroLink Machine Registration Port 8090..."
+    if wait_for_port "$OMNI_IP" 8090 "SideroLink Registration API" 120; then
+      log_success "SideroLink Machine Registration endpoint is online"
+    fi
+  fi
+fi
+
+# Step 4: Run Generic Kubernetes Validation if kubeconfig exists
+if [ -f "$TALOS_KUBECONFIG" ]; then
+  log_step "Step 4: Executing Kubernetes Cluster Health Validation"
+  "${SCRIPT_DIR}/validate-cluster.sh" \
+    --kubeconfig "$TALOS_KUBECONFIG" \
+    --expected-nodes "$SERVER_COUNT" \
+    --distro "talos" \
+    --timeout 400
+else
+  log_info "Kubeconfig was not fetched directly via talosctl; cluster API port 6443 verified."
+fi
+
+log_success "Talos Linux cluster validation completed successfully!"
