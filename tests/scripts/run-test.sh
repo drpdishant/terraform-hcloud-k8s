@@ -217,25 +217,24 @@ run_single_distro_test() {
   # Step: Apply
   if [[ "$ACTION" =~ ^(apply|full)$ ]]; then
     log_step "Step 3: Provisioning Infrastructure on Hetzner Cloud"
-    local apply_args=("${TMP_DIR}/tfplan-${target_distro}")
-    if [ "$AUTO_APPROVE" = true ]; then
-      apply_args+=("-auto-approve")
-    fi
 
     # Setup cleanup trap if full lifecycle requested
     if [ "$ACTION" == "full" ]; then
+      CLEANUP_CFG_FILE="$cfg_file"
       cleanup_on_exit() {
         if [ "$KEEP_ON_FAIL" = true ]; then
           log_warn "--keep flag set; preserving infrastructure for diagnosis."
         else
           log_step "Teardown: Running terraform destroy"
-          terraform destroy -var-file="$cfg_file" -auto-approve || log_error "Teardown destroy failed."
+          cd "${PROJECT_ROOT}"
+          terraform destroy -var-file="${CLEANUP_CFG_FILE}" -auto-approve || log_error "Teardown destroy failed."
         fi
       }
       trap cleanup_on_exit EXIT
     fi
 
-    terraform apply "${apply_args[@]}"
+    # Saved plan files are applied directly without -auto-approve (flags after positional plan path fail)
+    terraform apply "${TMP_DIR}/tfplan-${target_distro}"
     log_success "Terraform apply completed"
   fi
 
