@@ -83,9 +83,21 @@ variable "k8s_version" {
 }
 
 variable "talos_version" {
-  description = "Talos Linux release version (e.g., v1.8.0)"
+  description = "Talos Linux release version (e.g., v1.14.5)"
   type        = string
-  default     = "v1.8.0"
+  default     = "v1.14.5"
+}
+
+variable "talos_schematic_id" {
+  description = "Talos Image Factory schematic ID used by hcloud-talos/imager to build/upload the Hetzner snapshot"
+  type        = string
+  default     = "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"
+}
+
+variable "talos_image" {
+  description = "Optional pre-existing Hetzner Cloud Snapshot ID or custom image for Talos Linux nodes (auto-built via hcloud-talos/imager if empty)"
+  type        = string
+  default     = ""
 }
 
 variable "enable_omni" {
@@ -166,6 +178,18 @@ variable "cluster_token" {
   type        = string
   default     = ""
   sensitive   = true
+}
+
+variable "worker_groups" {
+  description = "Map of worker node groups with configurable count, node_type, volume_size (GB), Kubernetes labels, and taints"
+  type = map(object({
+    count       = optional(number, 1)
+    node_type   = optional(string, "cx23")
+    volume_size = optional(number, 0)
+    labels      = optional(map(string), {})
+    taints      = optional(list(string), [])
+  }))
+  default = {}
 }
 
 variable "db_password" {

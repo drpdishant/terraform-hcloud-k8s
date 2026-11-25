@@ -4,7 +4,7 @@
 # Use case: Enterprise HA control plane with RKE2 supervisor LB (port 9345) and dedicated volumes
 
 cluster_name         = "test-rke2"
-location             = "nbg1"
+location             = "fsn1"
 server_type          = "cx23"
 k8s_distro           = "rke2"
 server_count         = 3

@@ -97,12 +97,48 @@ runcmd:
     done
 %{ endif ~}
 
+    # Ensure Hetzner private network interface is up if cloud-init skipped it (e.g. ipv6_enabled = false)
+    if ! ip -4 addr show | grep -qP 'inet 10\.0\.\d+\.\d+'; then
+      PRIV_IF=$(ip -o link show | awk -F': ' '{print $2}' | grep -vE '^(lo|eth0|wg|flannel|cni|veth|cali|tun)' | head -n1 || true)
+      if [ -n "$PRIV_IF" ]; then
+        cat > /etc/netplan/60-hcloud-private.yaml <<NETEOF
+    network:
+      version: 2
+      ethernets:
+        $${PRIV_IF}:
+          dhcp4: true
+    NETEOF
+        chmod 600 /etc/netplan/60-hcloud-private.yaml
+        netplan apply || true
+        sleep 3
+      fi
+    fi
+
     # Dynamically append node-ip and valid tls-san block to config.yaml
+    PRIV_IF=$(ip -o link show | awk -F': ' '{print $2}' | grep -vE '^(lo|eth0|wg|flannel|cni|veth|cali|tun)' | head -n1 || true)
     PRIV_IP=$(ip -4 addr show | grep -oP 'inet \K10\.0\.\d+\.\d+' | head -n1 || true)
     PUB_IP=$(curl -sfL --max-time 3 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 
     if [ -n "$PRIV_IP" ]; then
       echo "node-ip: \"$PRIV_IP\"" >> /etc/rancher/rke2/config.yaml
+    fi
+
+    if [ -n "$PRIV_IF" ] && [ "${flannel_backend}" != "none" ]; then
+      mkdir -p /var/lib/rancher/rke2/server/manifests
+      cat > /var/lib/rancher/rke2/server/manifests/rke2-flannel-config.yaml <<FLANNELEOF
+    apiVersion: helm.cattle.io/v1
+    kind: HelmChartConfig
+    metadata:
+      name: rke2-flannel
+      namespace: kube-system
+    spec:
+      valuesContent: |-
+        flannel:
+          args:
+            - "--ip-masq"
+            - "--kube-subnet-mgr"
+            - "--iface=$${PRIV_IF}"
+    FLANNELEOF
     fi
 
     echo "tls-san:" >> /etc/rancher/rke2/config.yaml

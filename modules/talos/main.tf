@@ -14,15 +14,59 @@ resource "hcloud_load_balancer_service" "k8s_lb_talos_api" {
   }
 }
 
+resource "talos_machine_secrets" "this" {
+  count         = var.enable_omni ? 0 : 1
+  talos_version = var.talos_version
+}
+
+data "talos_machine_configuration" "controlplane" {
+  count            = var.enable_omni ? 0 : 1
+  cluster_name     = var.cluster_name
+  machine_type     = "controlplane"
+  cluster_endpoint = "https://${var.load_balancer_ip}:6443"
+  machine_secrets  = talos_machine_secrets.this[0].machine_secrets
+  talos_version    = var.talos_version
+
+  config_patches = [
+    yamlencode({
+      machine = {
+        certSANs = [var.load_balancer_ip]
+        network = {
+          interfaces = [
+            {
+              interface = "eth0"
+              dhcp      = true
+            },
+            {
+              interface = "eth1"
+              dhcp      = true
+            }
+          ]
+        }
+      }
+    }),
+    yamlencode(merge(
+      {
+        apiVersion = "v1alpha1"
+        kind       = "KubeNodeConfig"
+        nodeIP = {
+          validSubnets = [var.subnetwork_cidr]
+        }
+      },
+      var.allow_scheduling_on_control_planes ? { taints = {} } : {}
+    ))
+  ]
+}
+
 locals {
   user_data = [
-    for i in range(var.server_count) : templatefile("${path.module}/templates/cloud-init-talos-server.yaml.tftpl", {
+    for i in range(var.server_count) : var.enable_omni ? templatefile("${path.module}/templates/cloud-init-talos-server.yaml.tftpl", {
       cluster_name     = var.cluster_name
       cluster_token    = var.cluster_token
       load_balancer_ip = var.load_balancer_ip
       enable_omni      = var.enable_omni
       omni_ip          = var.omni_ip
       node_index       = i
-    })
+    }) : data.talos_machine_configuration.controlplane[0].machine_configuration
   ]
 }

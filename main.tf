@@ -63,15 +63,17 @@ module "talos" {
   count  = var.k8s_distro == "talos" ? 1 : 0
   source = "./modules/talos"
 
-  load_balancer_id    = hcloud_load_balancer.k8s_lb.id
-  server_count        = var.server_count
-  cluster_name        = var.cluster_name
-  cluster_token       = local.k8s_cluster_token
-  load_balancer_ip    = hcloud_load_balancer.k8s_lb.ipv4
-  enable_omni         = var.enable_omni
-  omni_ip             = var.enable_omni ? module.omni[0].public_ip : ""
-  talos_version       = var.talos_version
-  k8s_data_volume_ids = [for v in hcloud_volume.k8s_data_vol : v.id]
+  load_balancer_id                   = hcloud_load_balancer.k8s_lb.id
+  server_count                       = var.server_count
+  cluster_name                       = var.cluster_name
+  cluster_token                      = local.k8s_cluster_token
+  load_balancer_ip                   = hcloud_load_balancer.k8s_lb.ipv4
+  enable_omni                        = var.enable_omni
+  omni_ip                            = var.enable_omni ? module.omni[0].public_ip : ""
+  talos_version                      = var.talos_version
+  k8s_data_volume_ids                = [for v in hcloud_volume.k8s_data_vol : v.id]
+  allow_scheduling_on_control_planes = length(var.worker_groups) == 0
+  subnetwork_cidr                    = var.subnetwork_cidr
 }
 
 # Sidero Omni Submodule Call
@@ -95,12 +97,29 @@ module "omni" {
   omni_auth0_client_id = var.omni_auth0_client_id
 }
 
+# Automatically build/upload Talos Linux Hetzner Cloud snapshot when no explicit talos_image is provided
+resource "imager_image" "talos" {
+  count        = var.k8s_distro == "talos" && var.talos_image == "" ? 1 : 0
+  image_url    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/hcloud-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}.raw.xz"
+  architecture = startswith(var.server_type, "cax") ? "arm" : "x86"
+  location     = var.location
+  server_type  = var.server_type
+  description  = "talos-${var.talos_version}-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}"
+  labels = {
+    os      = "talos"
+    version = var.talos_version
+  }
+  timeouts {
+    create = "15m"
+  }
+}
+
 # Common Control Plane Server Instance(s)
 resource "hcloud_server" "k8s_server" {
   count        = var.server_count
   name         = "${local.cluster_prefix}-cp-${count.index + 1}"
   server_type  = var.server_type
-  image        = var.os_image
+  image        = var.k8s_distro == "talos" ? (var.talos_image != "" ? var.talos_image : imager_image.talos[0].image_id) : var.os_image
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k8s_fw.id]
@@ -115,13 +134,17 @@ resource "hcloud_server" "k8s_server" {
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
-  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : module.talos[0].user_data[count.index])
+  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : (var.enable_omni ? null : module.talos[0].user_data[count.index]))
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
     hcloud_server.datastore,
     hcloud_load_balancer_service.k8s_lb_api
   ]
+
+  lifecycle {
+    ignore_changes = [network]
+  }
 }
 
 # Attach Control Plane Servers to Load Balancer
@@ -186,5 +209,36 @@ EOT
   depends_on = [
     hcloud_server.k8s_server,
     hcloud_load_balancer_target.k8s_lb_target
+  ]
+}
+
+# Automatically register Talos nodes with Omni in maintenance mode using extracted join config
+resource "null_resource" "talos_omni_join" {
+  count = var.k8s_distro == "talos" && var.enable_omni && var.omni_auth_provider == "dex" && var.talos_image != "" ? 1 : 0
+
+  triggers = {
+    server_ids       = join(",", hcloud_server.k8s_server[*].id)
+    join_config_path = module.omni[0].join_config_path
+  }
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      set -euo pipefail
+      for ip in ${join(" ", hcloud_server.k8s_server[*].ipv4_address)}; do
+        echo "Waiting for Talos maintenance API on $ip:50000..."
+        for i in $(seq 1 36); do
+          if nc -z -w 3 "$ip" 50000 2>/dev/null; then
+            break
+          fi
+          sleep 5
+        done
+        talosctl apply-config --insecure --nodes "$ip" --endpoints "$ip" --file "${module.omni[0].join_config_path}"
+      done
+    EOT
+  }
+
+  depends_on = [
+    hcloud_server.k8s_server,
+    module.omni
   ]
 }

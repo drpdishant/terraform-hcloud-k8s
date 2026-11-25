@@ -76,3 +76,31 @@ output "agent_task_command" {
   value       = var.k8s_distro == "k3s" ? module.k3s[0].agent_task_command : (var.k8s_distro == "rke2" ? module.rke2[0].agent_task_command : module.talos[0].agent_task_command)
   sensitive   = true
 }
+
+output "worker_servers" {
+  description = "Provisioned worker server details grouped by '<group>-<index>'"
+  value = {
+    for k, server in hcloud_server.k8s_worker : k => {
+      name        = server.name
+      group       = module.worker.workers[k].group
+      node_type   = module.worker.workers[k].node_type
+      volume_size = module.worker.workers[k].volume_size
+      labels      = module.worker.workers[k].labels
+      taints      = module.worker.workers[k].taints
+      public_ip   = server.ipv4_address
+      private_ip  = tolist(server.network)[0].ip
+    }
+  }
+}
+
+output "talosconfig" {
+  description = "Generated talosctl client configuration (for standalone Talos clusters)"
+  value       = var.k8s_distro == "talos" && !var.enable_omni ? data.talos_client_configuration.this[0].talos_config : null
+  sensitive   = true
+}
+
+output "kubeconfig" {
+  description = "Generated Kubernetes kubeconfig (for standalone Talos clusters)"
+  value       = var.k8s_distro == "talos" && !var.enable_omni ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : null
+  sensitive   = true
+}

@@ -28,7 +28,7 @@ write_files:
   - path: /etc/omni-init/dex.yaml
     permissions: '0644'
     content: |
-      issuer: https://127.0.0.1:5556
+      issuer: https://__OMNI_PUBLIC_IP__:5556
 
       storage:
         type: memory
@@ -40,12 +40,16 @@ write_files:
 
       enablePasswordDB: true
 
+      oauth2:
+        skipApprovalScreen: true
+
       staticClients:
         - name: Omni
           id: omni
           secret: omni-dex-secret
           redirectURIs:
-            - https://127.0.0.1/oidc/consume
+            - https://__OMNI_PUBLIC_IP__/oidc/consume
+            - https://__OMNI_PUBLIC_IP__/auth/oidc/callback
 
       staticPasswords:
         - email: "${omni_admin_email}"
@@ -115,7 +119,7 @@ write_files:
 %{ if omni_auth_provider == "dex" ~}
             - --auth-auth0-enabled=false
             - --auth-oidc-enabled=true
-            - --auth-oidc-provider-url=https://127.0.0.1:5556
+            - --auth-oidc-provider-url=https://$${OMNI_PUBLIC_IP}:5556
             - --auth-oidc-client-id=omni
             - --auth-oidc-scopes=openid
             - --auth-oidc-scopes=profile
@@ -194,10 +198,15 @@ runcmd:
     rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/config/omni-config.yaml
 
     # Populate configuration & TLS certificates on mounted volume
+    PUB_IP=$(curl -sfL --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
     mkdir -p /var/lib/omni/config /var/lib/omni/data
     chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/data
-    cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
-    cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
+    openssl req -x509 -newkey rsa:2048 -nodes \
+      -keyout /var/lib/omni/config/tls.key \
+      -out /var/lib/omni/config/tls.crt \
+      -days 3650 \
+      -subj "/CN=${cluster_prefix}-omni/O=Sidero Labs Omni" \
+      -addext "subjectAltName=IP:$PUB_IP,IP:127.0.0.1,DNS:omni.internal,DNS:auth.internal,DNS:localhost"
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
     chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
@@ -225,12 +234,11 @@ runcmd:
     cp /var/lib/omni/config/tls.crt /usr/local/share/ca-certificates/omni-dex.crt
     update-ca-certificates
 
-    # Generate bcrypt password hash for Dex OIDC admin user dynamically using correct htpasswd flags (-nbB)
-    DEX_HASH=$(htpasswd -nbB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
-    python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]); open(p,"w").write(d)' "$DEX_HASH"
+    # Generate bcrypt password hash (cost >= 10 required by Dex) and substitute public IP in Dex config
+    DEX_HASH=$(htpasswd -nbBC 10 "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
+    python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]).replace("__OMNI_PUBLIC_IP__", sys.argv[2]); open(p,"w").write(d)' "$DEX_HASH" "$PUB_IP"
 
     # Launch Sidero Omni & Dex Containers
-    PUB_IP=$(curl -sfL --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
     echo "OMNI_PUBLIC_IP=$PUB_IP" > /var/lib/omni/.env
     cd /var/lib/omni
     docker compose up -d

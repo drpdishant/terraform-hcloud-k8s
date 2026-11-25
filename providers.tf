@@ -27,9 +27,23 @@ terraform {
       source  = "hashicorp/null"
       version = "~> 3.2"
     }
+    imager = {
+      source  = "hcloud-talos/imager"
+      version = "~> 1.0"
+    }
+    talos = {
+      source  = "siderolabs/talos"
+      version = "~> 0.12"
+    }
   }
 }
 
 provider "hcloud" {
   token = var.hcloud_token
 }
+
+provider "imager" {
+  token = var.hcloud_token
+}
+
+provider "talos" {}

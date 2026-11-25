@@ -102,8 +102,10 @@ while true; do
   CURRENT_TIME=$(date +%s)
   ELAPSED=$((CURRENT_TIME - NODE_WAIT_START))
 
-  TOTAL_NODES=$(kubectl get nodes --no-headers 2>/dev/null | wc -l || echo "0")
-  READY_NODES=$(kubectl get nodes --no-headers 2>/dev/null | grep -i " Ready" | wc -l || echo "0")
+  TOTAL_NODES=$(kubectl get nodes --no-headers 2>/dev/null | wc -l || true)
+  READY_NODES=$(kubectl get nodes --no-headers 2>/dev/null | grep -ci " Ready" || true)
+  TOTAL_NODES="${TOTAL_NODES:-0}"
+  READY_NODES="${READY_NODES:-0}"
 
   if [ "$TOTAL_NODES" -ge "$EXPECTED_NODES" ] && [ "$READY_NODES" -ge "$EXPECTED_NODES" ]; then
     ALL_NODES_READY=true
@@ -134,7 +136,8 @@ if [ "$SYSTEM_PODS_TOTAL" -gt 0 ]; then
   log_info "Waiting up to 120s for core system pods to be Running/Completed..."
   kubectl wait --for=condition=Ready pods --all -n kube-system --timeout=120s 2>/dev/null || true
   
-  NON_READY_PODS=$(kubectl get pods -n kube-system --no-headers 2>/dev/null | grep -v -E "Running|Completed" | wc -l || echo "0")
+  NON_READY_PODS=$(kubectl get pods -n kube-system --no-headers 2>/dev/null | grep -cv -E "Running|Completed" || true)
+  NON_READY_PODS="${NON_READY_PODS:-0}"
   kubectl get pods -n kube-system -o wide
   
   if [ "$NON_READY_PODS" -eq 0 ]; then

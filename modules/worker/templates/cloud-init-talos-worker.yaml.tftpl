@@ -1,0 +1,37 @@
+#psk
+# Talos Linux Worker Machine Configuration
+version: v1alpha1
+machine:
+  type: worker
+  kubelet:
+    extraArgs:
+      rotate-server-certificates: true
+%{ if length(labels) > 0 ~}
+  nodeLabels:
+%{ for k, v in labels ~}
+    ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ if length(taints) > 0 ~}
+  nodeTaints:
+%{ for k, v in taints ~}
+    ${k}: "${v}"
+%{ endfor ~}
+%{ endif ~}
+  network:
+    interfaces:
+      - interface: eth0
+        dhcp: true
+%{ if enable_omni ~}
+  registrations:
+    - account: default
+      endpoint: "https://${omni_ip}:8090"
+%{ endif ~}
+cluster:
+  clusterName: "${cluster_name}"
+  controlPlane:
+    endpoint: "https://${load_balancer_ip}:6443"
+  network:
+    cni:
+      name: custom
+  token: "${cluster_token}"

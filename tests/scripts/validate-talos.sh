@@ -14,6 +14,8 @@ log_step "Fetching Talos Linux Terraform Infrastructure Details"
 LB_IP=$(get_tf_output "k8s_load_balancer_ip")
 CP_SERVERS_JSON=$(get_tf_output_json "control_plane_servers")
 SERVER_COUNT=$(echo "$CP_SERVERS_JSON" | jq 'length')
+WORKER_COUNT=$(get_tf_output_json "worker_servers" | jq 'length // 0')
+EXPECTED_NODES=$((SERVER_COUNT + WORKER_COUNT))
 
 if [ -z "$LB_IP" ] || [ "$SERVER_COUNT" -eq 0 ]; then
   log_error "Failed to retrieve Load Balancer IP or control plane servers from Terraform output."
@@ -23,6 +25,7 @@ fi
 
 log_info "Hetzner Load Balancer IP: ${LB_IP}"
 log_info "Total Control Plane Nodes: ${SERVER_COUNT}"
+log_info "Total Worker Nodes: ${WORKER_COUNT}"
 
 log_step "Step 1: Checking Talos API Port 50000 & Kubernetes API Port 6443"
 wait_for_port "$LB_IP" 50000 "Talos Linux API (Port 50000)" 360
@@ -30,21 +33,33 @@ wait_for_port "$LB_IP" 6443 "Kubernetes API Server (Port 6443)" 360
 
 log_step "Step 2: Checking Talosctl Configuration and Node API Connectivity"
 TALOS_KUBECONFIG="${TMP_DIR}/kubeconfig-talos.yaml"
+TALOS_CONFIG="${TMP_DIR}/talosconfig-talos.yaml"
+rm -f "${TALOS_KUBECONFIG}" "${TALOS_CONFIG}"
+
+TF_TALOSCONFIG=$(get_tf_output "talosconfig" || true)
+TF_KUBECONFIG=$(get_tf_output "kubeconfig" || true)
+
+if [ -n "$TF_TALOSCONFIG" ] && [ "$TF_TALOSCONFIG" != "null" ]; then
+  printf '%s\n' "$TF_TALOSCONFIG" > "${TALOS_CONFIG}"
+  chmod 600 "${TALOS_CONFIG}"
+  log_success "Talosconfig retrieved from Terraform output: ${TALOS_CONFIG}"
+fi
+
+if [ -n "$TF_KUBECONFIG" ] && [ "$TF_KUBECONFIG" != "null" ]; then
+  printf '%s\n' "$TF_KUBECONFIG" > "${TALOS_KUBECONFIG}"
+  chmod 600 "${TALOS_KUBECONFIG}"
+  log_success "Kubeconfig retrieved from Terraform output: ${TALOS_KUBECONFIG}"
+fi
 
 if command -v talosctl >/dev/null 2>&1; then
-  log_info "Configuring talosctl endpoint to ${LB_IP}..."
-  talosctl config endpoint "${LB_IP}" 2>/dev/null || true
-
-  log_info "Attempting to retrieve kubeconfig using talosctl..."
-  if talosctl --endpoints "${LB_IP}" kubeconfig "${TALOS_KUBECONFIG}" 2>/dev/null; then
-    chmod 600 "${TALOS_KUBECONFIG}"
-    log_success "Kubeconfig successfully retrieved via talosctl"
+  FIRST_CP_IP=$(echo "$CP_SERVERS_JSON" | jq -r '.[0].public_ip // empty')
+  if [ -f "${TALOS_CONFIG}" ] && [ -n "${FIRST_CP_IP}" ]; then
+    log_info "Querying Talos version via ${FIRST_CP_IP}..."
+    talosctl --talosconfig "${TALOS_CONFIG}" --nodes "${FIRST_CP_IP}" --endpoints "${FIRST_CP_IP}" version --short || log_warn "Talos API still synchronizing."
   else
-    log_warn "talosctl kubeconfig command failed or cluster is still bootstrapping."
+    log_info "Querying Talos version via Load Balancer endpoint..."
+    talosctl --endpoints "${LB_IP}" version --short 2>/dev/null || log_warn "Talos API still synchronizing."
   fi
-
-  log_info "Querying Talos version via Load Balancer endpoint..."
-  talosctl --endpoints "${LB_IP}" version --short 2>/dev/null || log_warn "Talos API still synchronizing."
 else
   log_warn "talosctl utility not installed locally. Skipping talosctl API queries."
 fi
@@ -121,7 +136,7 @@ if [ -f "$TALOS_KUBECONFIG" ]; then
   log_step "Step 4: Executing Kubernetes Cluster Health Validation"
   "${SCRIPT_DIR}/validate-cluster.sh" \
     --kubeconfig "$TALOS_KUBECONFIG" \
-    --expected-nodes "$SERVER_COUNT" \
+    --expected-nodes "$EXPECTED_NODES" \
     --distro "talos" \
     --timeout 400
 else

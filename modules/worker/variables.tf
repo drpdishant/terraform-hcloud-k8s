@@ -1,0 +1,80 @@
+variable "k8s_distro" {
+  description = "Kubernetes distribution ('k3s', 'rke2', or 'talos')"
+  type        = string
+}
+
+variable "k8s_version" {
+  description = "Kubernetes release tag or channel for K3s/RKE2"
+  type        = string
+}
+
+variable "flannel_backend" {
+  description = "Flannel CNI backend for K3s/RKE2"
+  type        = string
+  default     = "vxlan"
+}
+
+variable "cluster_name" {
+  description = "Name of the Kubernetes cluster"
+  type        = string
+}
+
+variable "cluster_token" {
+  description = "Shared cluster bootstrap/join token"
+  type        = string
+  sensitive   = true
+}
+
+variable "load_balancer_ip" {
+  description = "Public IP address of the Hetzner Load Balancer for control plane registration"
+  type        = string
+}
+
+variable "enable_omni" {
+  description = "Whether Sidero Omni is enabled for Talos registration"
+  type        = bool
+  default     = false
+}
+
+variable "omni_ip" {
+  description = "Public IP address of the Sidero Omni management server"
+  type        = string
+  default     = ""
+}
+
+variable "worker_groups" {
+  description = "Map of worker node groups with count, node_type, volume_size, labels, and taints"
+  type = map(object({
+    count       = optional(number, 1)
+    node_type   = optional(string, "cx23")
+    volume_size = optional(number, 0)
+    labels      = optional(map(string), {})
+    taints      = optional(list(string), [])
+  }))
+  default = {}
+}
+
+variable "worker_volume_ids" {
+  description = "Map of worker key ('<group>-<index>') to attached Hetzner Cloud Volume ID"
+  type        = map(string)
+  default     = {}
+}
+
+variable "talos_version" {
+  description = "Talos Linux release version for worker machine configuration"
+  type        = string
+  default     = "v1.14.5"
+}
+
+variable "talos_machine_secrets" {
+  description = "Talos machine secrets from the Talos control plane module"
+  type        = any
+  default     = null
+  sensitive   = true
+}
+
+variable "subnetwork_cidr" {
+  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Flannel uses the private interface)"
+  type        = string
+  default     = "10.0.1.0/24"
+}

@@ -1,0 +1,120 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - ca-certificates
+  - wireguard
+  - wireguard-tools
+  - netcat-openbsd
+  - e2fsprogs
+
+write_files:
+%{ if worker_volume_id != "" ~}
+  - path: /usr/local/bin/init-k8s-storage.sh
+    permissions: '0755'
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      set -uxo pipefail
+
+      VOL_DEV=$(readlink -f /dev/disk/by-id/scsi-0HC_Volume_${worker_volume_id} 2>/dev/null || true)
+      if [ -z "$VOL_DEV" ] || [ ! -b "$VOL_DEV" ]; then
+        VOL_DEV="/dev/sdb"
+      fi
+
+      until [ -b "$VOL_DEV" ]; do
+        echo "Waiting for volume device $VOL_DEV..."
+        sleep 2
+      done
+
+      if ! blkid "$VOL_DEV" >/dev/null 2>&1; then
+        mkfs.ext4 -F "$VOL_DEV"
+      fi
+
+      mkdir -p /var/lib/rancher
+      if ! grep -qs '/var/lib/rancher' /proc/mounts; then
+        mount "$VOL_DEV" /var/lib/rancher
+      fi
+
+      UUID=$(blkid -s UUID -o value "$VOL_DEV" 2>/dev/null || true)
+      if [ -n "$UUID" ] && ! grep -qs "$UUID" /etc/fstab; then
+        echo "UUID=$UUID /var/lib/rancher ext4 defaults,nofail 0 2" >> /etc/fstab
+      fi
+
+      chmod 755 /var/lib/rancher
+      exit 0
+%{ endif ~}
+  - path: /etc/rancher/rke2/config.yaml
+    permissions: '0600'
+    owner: root:root
+    content: |
+      server: "https://${load_balancer_ip}:9345"
+      token: "${cluster_token}"
+%{ if length(labels) > 0 ~}
+      node-label:
+%{ for k, v in labels ~}
+        - "${k}=${v}"
+%{ endfor ~}
+%{ endif ~}
+%{ if length(taints) > 0 ~}
+      node-taint:
+%{ for t in taints ~}
+        - "${t}"
+%{ endfor ~}
+%{ endif ~}
+
+runcmd:
+%{ if worker_volume_id != "" ~}
+  - /usr/local/bin/init-k8s-storage.sh
+%{ endif ~}
+  - |
+    exec > /var/log/k8s-cloud-init.log 2>&1
+    set -x
+
+    # Wait until RKE2 supervisor is reachable on port 9345
+    until timeout 3 bash -c "</dev/tcp/${load_balancer_ip}/9345" 2>/dev/null || nc -z -w5 ${load_balancer_ip} 9345 2>/dev/null; do
+      echo "Waiting for RKE2 supervisor at ${load_balancer_ip}:9345..."
+      sleep 5
+    done
+
+    # Ensure Hetzner private network interface is up if cloud-init skipped it
+    if ! ip -4 addr show | grep -qP 'inet 10\.0\.\d+\.\d+'; then
+      PRIV_IF=$(ip -o link show | awk -F': ' '{print $2}' | grep -vE '^(lo|eth0|wg|flannel|cni|veth|cali|tun)' | head -n1 || true)
+      if [ -n "$PRIV_IF" ]; then
+        cat > /etc/netplan/60-hcloud-private.yaml <<NETEOF
+    network:
+      version: 2
+      ethernets:
+        $${PRIV_IF}:
+          dhcp4: true
+    NETEOF
+        chmod 600 /etc/netplan/60-hcloud-private.yaml
+        netplan apply || true
+        sleep 3
+      fi
+    fi
+
+    PRIV_IP=$(ip -4 addr show | grep -oP 'inet \K10\.0\.\d+\.\d+' | head -n1 || true)
+    if [ -n "$PRIV_IP" ]; then
+      echo "node-ip: \"$PRIV_IP\"" >> /etc/rancher/rke2/config.yaml
+    fi
+
+    VERSION="${k8s_version}"
+    if echo "$VERSION" | grep -q '\+k3s'; then
+      VERSION="stable"
+    fi
+
+    if [ "$VERSION" = "stable" ] || [ "$VERSION" = "latest" ]; then
+      export INSTALL_RKE2_CHANNEL="$VERSION"
+    else
+      export INSTALL_RKE2_VERSION="$VERSION"
+    fi
+    export INSTALL_RKE2_TYPE="agent"
+
+    curl -sfL https://get.rke2.io | sh -s -
+    systemctl daemon-reload
+    systemctl enable --now rke2-agent.service
+    echo "RKE2 worker deployment finished successfully."
+    exit 0

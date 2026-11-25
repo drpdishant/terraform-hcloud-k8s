@@ -96,7 +96,7 @@ resource "hcloud_server" "omni_server" {
     omni_admin_email     = var.omni_admin_email
     omni_admin_password  = local.admin_password
     omni_auth0_domain    = var.omni_auth0_domain
-    omni_auth0_client_id  = var.omni_auth0_client_id
+    omni_auth0_client_id = var.omni_auth0_client_id
   })
 }
 
@@ -104,4 +104,29 @@ resource "hcloud_volume_attachment" "omni_data_vol_attach" {
   volume_id = hcloud_volume.omni_data_vol.id
   server_id = hcloud_server.omni_server.id
   automount = false
+}
+
+# Extract SideroLink init-token & join config from Omni via Dex OIDC credentials
+resource "null_resource" "omni_init_token" {
+  count = var.omni_auth_provider == "dex" ? 1 : 0
+
+  triggers = {
+    omni_server_id = hcloud_server.omni_server.id
+    omni_ip        = hcloud_server.omni_server.ipv4_address
+  }
+
+  provisioner "local-exec" {
+    command = "${path.module}/scripts/fetch-init-token.sh"
+    environment = {
+      OMNI_IP             = hcloud_server.omni_server.ipv4_address
+      OMNI_ADMIN_EMAIL    = var.omni_admin_email
+      OMNI_ADMIN_PASSWORD = local.admin_password
+      OUT_DIR             = "${path.root}/tests/.tmp/omni-${var.cluster_prefix}"
+    }
+  }
+
+  depends_on = [
+    hcloud_server.omni_server,
+    hcloud_volume_attachment.omni_data_vol_attach
+  ]
 }

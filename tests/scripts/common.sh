@@ -303,7 +303,20 @@ else
   grep -qs '/var/lib/rancher' /proc/mounts || { echo "/var/lib/rancher is not mounted"; exit 1; }
 fi
 
-systemctl is-active --quiet "$SERVICE_NAME" || { echo "Service $SERVICE_NAME is not active"; exit 1; }
+for attempt in $(seq 1 24); do
+  if systemctl is-active --quiet "$SERVICE_NAME"; then
+    exit 0
+  fi
+  STATE=$(systemctl is-active "$SERVICE_NAME" || true)
+  if [ "$STATE" = "failed" ]; then
+    echo "Service $SERVICE_NAME entered failed state"
+    systemctl status "$SERVICE_NAME" --no-pager -n 20 || true
+    exit 1
+  fi
+  sleep 5
+done
+echo "Service $SERVICE_NAME did not become active within 120s (state: $(systemctl is-active "$SERVICE_NAME" || true))"
+exit 1
 EOF
 
   log_success "Configuration and service '${service_name}' verified on ${node_name}"

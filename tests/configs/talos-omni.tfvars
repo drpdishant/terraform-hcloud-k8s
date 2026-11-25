@@ -11,14 +11,14 @@ k8s_distro           = "talos"
 server_count         = 3
 datastore_mode       = "embedded"
 k8s_data_volume_size = 10
-talos_version        = "v1.8.0"
+talos_version        = "v1.14.5"
 
 # Sidero Omni Platform Configuration
-enable_omni          = true
-omni_server_type     = "cx23"
-omni_volume_size     = 20
-omni_auth_provider   = "dex"
-omni_admin_email     = "admin@omni.internal"
+enable_omni        = true
+omni_server_type   = "cx23"
+omni_volume_size   = 20
+omni_auth_provider = "dex"
+omni_admin_email   = "admin@omni.internal"
 
 # Provide Hetzner Cloud API Token via environment variable (TF_VAR_hcloud_token) or uncomment below:
 # hcloud_token = "your-hetzner-cloud-api-token"

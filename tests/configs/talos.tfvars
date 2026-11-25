@@ -5,14 +5,31 @@
 # Use case: Secure immutable Linux OS managed via talosctl
 
 cluster_name         = "test-talos"
-location             = "nbg1"
+location             = "fsn1"
 server_type          = "cx23"
 k8s_distro           = "talos"
 server_count         = 3
 datastore_mode       = "embedded"
 k8s_data_volume_size = 10
-talos_version        = "v1.8.0"
+talos_version        = "v1.14.5"
 enable_omni          = false
+
+worker_groups = {
+  general = {
+    count       = 1
+    node_type   = "cx23"
+    volume_size = 10
+    labels      = { role = "general", tier = "app" }
+    taints      = []
+  }
+  compute = {
+    count       = 1
+    node_type   = "cx23"
+    volume_size = 0
+    labels      = { role = "compute" }
+    taints      = ["dedicated=compute:NoExecute"]
+  }
+}
 
 # Provide Hetzner Cloud API Token via environment variable (TF_VAR_hcloud_token) or uncomment below:
 # hcloud_token = "your-hetzner-cloud-api-token"

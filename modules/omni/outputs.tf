@@ -26,3 +26,13 @@ output "admin_credentials" {
   }
   sensitive = true
 }
+
+output "join_config_path" {
+  description = "Local path to the extracted Omni SideroLink join config YAML (when omni_auth_provider = 'dex')"
+  value       = var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-join-config.yaml" : ""
+}
+
+output "init_token_path" {
+  description = "Local path to the extracted Omni SideroLink init-token (when omni_auth_provider = 'dex')"
+  value       = var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-init-token.txt" : ""
+}

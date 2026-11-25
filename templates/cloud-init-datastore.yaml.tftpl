@@ -62,6 +62,23 @@ runcmd:
     exec > /var/log/postgres-cloud-init.log 2>&1
     set -x
 
+    # Ensure Hetzner private network interface is up if cloud-init skipped it (e.g. ipv6_enabled = false)
+    if ! ip -4 addr show | grep -qP 'inet 10\.0\.\d+\.\d+'; then
+      PRIV_IF=$(ip -o link show | awk -F': ' '{print $2}' | grep -vE '^(lo|eth0|wg|flannel|cni|veth|cali|tun)' | head -n1 || true)
+      if [ -n "$PRIV_IF" ]; then
+        cat > /etc/netplan/60-hcloud-private.yaml <<NETEOF
+    network:
+      version: 2
+      ethernets:
+        $${PRIV_IF}:
+          dhcp4: true
+    NETEOF
+        chmod 600 /etc/netplan/60-hcloud-private.yaml
+        netplan apply || true
+        sleep 3
+      fi
+    fi
+
     PG_VER=$(ls /etc/postgresql/ | head -n 1)
     PG_CONF="/etc/postgresql/$PG_VER/main/postgresql.conf"
     PG_HBA="/etc/postgresql/$PG_VER/main/pg_hba.conf"

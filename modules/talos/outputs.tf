@@ -1,6 +1,19 @@
 output "user_data" {
   description = "Rendered machine config user_data scripts for each Talos control plane node"
   value       = local.user_data
+  sensitive   = true
+}
+
+output "machine_secrets" {
+  description = "Talos machine secrets for worker node configuration"
+  value       = var.enable_omni ? null : talos_machine_secrets.this[0].machine_secrets
+  sensitive   = true
+}
+
+output "client_configuration" {
+  description = "Talos client configuration for talosctl/bootstrap"
+  value       = var.enable_omni ? null : talos_machine_secrets.this[0].client_configuration
+  sensitive   = true
 }
 
 output "kubeconfig_command" {

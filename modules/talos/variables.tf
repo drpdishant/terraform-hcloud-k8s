@@ -47,3 +47,15 @@ variable "k8s_data_volume_ids" {
   type        = list(string)
   default     = []
 }
+
+variable "allow_scheduling_on_control_planes" {
+  description = "Allow scheduling workloads on Talos control plane nodes (automatically enabled when no workers are defined)"
+  type        = bool
+  default     = false
+}
+
+variable "subnetwork_cidr" {
+  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Flannel uses the private interface)"
+  type        = string
+  default     = "10.0.1.0/24"
+}

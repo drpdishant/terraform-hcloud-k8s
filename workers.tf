@@ -1,0 +1,87 @@
+locals {
+  worker_nodes = merge([
+    for group_name, group in var.worker_groups : {
+      for idx in range(group.count) : "${group_name}-${idx + 1}" => {
+        group       = group_name
+        index       = idx + 1
+        node_type   = group.node_type
+        volume_size = group.volume_size
+        labels      = group.labels
+        taints      = group.taints
+      }
+    }
+  ]...)
+}
+
+# Optional Hetzner Cloud Volumes for worker nodes with volume_size > 0
+resource "hcloud_volume" "worker_vol" {
+  for_each = { for k, w in local.worker_nodes : k => w if w.volume_size > 0 }
+
+  name      = "${local.cluster_prefix}-wk-${each.key}-vol"
+  size      = each.value.volume_size
+  location  = var.location
+  format    = var.k8s_distro == "talos" ? null : "ext4"
+  automount = false
+}
+
+# Worker Config Submodule
+module "worker" {
+  source = "./modules/worker"
+
+  k8s_distro       = var.k8s_distro
+  k8s_version      = var.k8s_version
+  flannel_backend  = var.flannel_backend
+  cluster_name     = var.cluster_name
+  cluster_token    = local.k8s_cluster_token
+  load_balancer_ip = hcloud_load_balancer.k8s_lb.ipv4
+  enable_omni      = var.enable_omni
+  omni_ip          = var.enable_omni ? module.omni[0].public_ip : ""
+  worker_groups    = var.worker_groups
+  worker_volume_ids = {
+    for k, v in hcloud_volume.worker_vol : k => v.id
+  }
+  talos_version         = var.talos_version
+  talos_machine_secrets = var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
+  subnetwork_cidr       = var.subnetwork_cidr
+}
+
+# Worker Node Server Instances
+resource "hcloud_server" "k8s_worker" {
+  for_each = module.worker.workers
+
+  name         = "${local.cluster_prefix}-wk-${each.key}"
+  server_type  = each.value.node_type
+  image        = var.k8s_distro == "talos" ? (var.talos_image != "" ? var.talos_image : imager_image.talos[0].image_id) : var.os_image
+  location     = var.location
+  ssh_keys     = [hcloud_ssh_key.main.id]
+  firewall_ids = [hcloud_firewall.k8s_fw.id]
+
+  public_net {
+    ipv4_enabled = true
+    ipv6_enabled = false
+  }
+
+  network {
+    network_id = hcloud_network.k8s_net.id
+  }
+
+  user_data = var.k8s_distro == "talos" && var.enable_omni ? null : module.worker.user_data[each.key]
+
+  depends_on = [
+    hcloud_network_subnet.k8s_subnet,
+    hcloud_server.k8s_server
+  ]
+
+  lifecycle {
+    ignore_changes = [network]
+  }
+}
+
+# Attach Hetzner Cloud Volumes to Worker Nodes
+resource "hcloud_volume_attachment" "worker_vol_attach" {
+  for_each = hcloud_volume.worker_vol
+
+  volume_id = each.value.id
+  server_id = hcloud_server.k8s_worker[each.key].id
+  automount = false
+}
