@@ -73,7 +73,7 @@ write_files:
 %{ endif ~}
 
         omni:
-          image: ghcr.io/siderolabs/omni:v0.32.0
+          image: ghcr.io/siderolabs/omni:v1.13.3
           container_name: sidero-omni
           restart: always
           network_mode: host
@@ -88,24 +88,35 @@ write_files:
           volumes:
             - /var/lib/omni/config:/etc/omni
             - /var/lib/omni/data:/var/lib/omni
+            - /etc/ssl/certs:/etc/ssl/certs:ro
           environment:
             - OMNI_NAME=${cluster_prefix}-omni
+%{ if omni_auth_provider == "dex" ~}
+            - OMNI_AUTH_OIDC_CLIENT_SECRET=omni-dex-secret
+%{ endif ~}
           command:
             - --name=omni
             - --bind-addr=0.0.0.0:443
+            - --advertised-api-url=https://$${OMNI_PUBLIC_IP}/
             - --cert=/etc/omni/tls.crt
             - --key=/etc/omni/tls.key
             - --machine-api-bind-addr=0.0.0.0:8090
+            - --machine-api-advertised-url=https://$${OMNI_PUBLIC_IP}:8090/
             - --machine-api-cert=/etc/omni/tls.crt
             - --machine-api-key=/etc/omni/tls.key
             - --k8s-proxy-bind-addr=0.0.0.0:8100
+            - --advertised-kubernetes-proxy-url=https://$${OMNI_PUBLIC_IP}:8100/
             - --private-key-source=file:///etc/omni/omni.asc
+            - --sqlite-storage-path=/var/lib/omni/omni.db
             - --event-sink-port=8091
             - --initial-users=${omni_admin_email}
+            - --eula-accept-name=Admin
+            - --eula-accept-email=${omni_admin_email}
 %{ if omni_auth_provider == "dex" ~}
             - --auth-auth0-enabled=false
+            - --auth-oidc-enabled=true
+            - --auth-oidc-provider-url=https://127.0.0.1:5556
             - --auth-oidc-client-id=omni
-            - --auth-oidc-client-secret=omni-dex-secret
             - --auth-oidc-scopes=openid
             - --auth-oidc-scopes=profile
             - --auth-oidc-scopes=email
@@ -187,17 +198,40 @@ runcmd:
     chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/data
     cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
     cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
-    cp /etc/omni-init/omni.asc /var/lib/omni/config/omni.asc
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
-    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
+    chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
+
+    # Generate a real OpenPGP private key for Sidero Omni etcd encryption (gopenpgp requires PGP format, not X.509 PEM)
+    if [ ! -f /var/lib/omni/config/omni.asc ] || ! grep -q "BEGIN PGP PRIVATE KEY BLOCK" /var/lib/omni/config/omni.asc; then
+      GNUPGHOME_TMP=$(mktemp -d)
+      chmod 700 "$GNUPGHOME_TMP"
+      cat > "$GNUPGHOME_TMP/gpg-batch" <<GPG_EOF
+    Key-Type: RSA
+    Key-Length: 4096
+    Name-Real: Sidero Omni
+    Name-Email: ${omni_admin_email}
+    Expire-Date: 0
+    %no-protection
+    %commit
+    GPG_EOF
+      GNUPGHOME="$GNUPGHOME_TMP" gpg --batch --gen-key "$GNUPGHOME_TMP/gpg-batch"
+      GNUPGHOME="$GNUPGHOME_TMP" gpg --batch --armor --export-secret-keys "${omni_admin_email}" > /var/lib/omni/config/omni.asc
+      rm -rf "$GNUPGHOME_TMP"
+    fi
+    chmod 600 /var/lib/omni/config/omni.asc
+
+    # Trust self-signed TLS cert in host CA bundle (mounted into Omni container)
+    cp /var/lib/omni/config/tls.crt /usr/local/share/ca-certificates/omni-dex.crt
+    update-ca-certificates
 
     # Generate bcrypt password hash for Dex OIDC admin user dynamically using correct htpasswd flags (-nbB)
     DEX_HASH=$(htpasswd -nbB "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
-    ESCAPED_HASH=$(echo "$DEX_HASH" | sed 's/\$/\\$$/g')
-    sed -i "s|__DEX_ADMIN_PASSWORD_HASH__|$ESCAPED_HASH|g" /var/lib/omni/config/dex.yaml
+    python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]); open(p,"w").write(d)' "$DEX_HASH"
 
     # Launch Sidero Omni & Dex Containers
+    PUB_IP=$(curl -sfL --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+    echo "OMNI_PUBLIC_IP=$PUB_IP" > /var/lib/omni/.env
     cd /var/lib/omni
     docker compose up -d
     echo "Sidero Omni & Dex OIDC Server startup successfully triggered."

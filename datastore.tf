@@ -25,6 +25,11 @@ resource "hcloud_server" "datastore" {
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k8s_fw.id]
 
+  public_net {
+    ipv4_enabled = true
+    ipv6_enabled = false
+  }
+
   network {
     network_id = hcloud_network.k8s_net.id
   }

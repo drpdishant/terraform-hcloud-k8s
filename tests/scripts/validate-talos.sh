@@ -52,13 +52,51 @@ fi
 # Step 3: Check Sidero Omni Management Platform (if enabled)
 OMNI_SERVER_JSON=$(get_tf_output_json "omni_server")
 if [ "$OMNI_SERVER_JSON" != "null" ] && [ -n "$OMNI_SERVER_JSON" ] && [ "$OMNI_SERVER_JSON" != "{}" ]; then
-  log_step "Step 3: Validating Sidero Omni Management Platform"
+  log_step "Step 3: Validating Sidero Omni Management Platform via SSH & Cloud-Init"
   OMNI_IP=$(echo "$OMNI_SERVER_JSON" | jq -r '.public_ip // empty')
+  OMNI_NAME=$(echo "$OMNI_SERVER_JSON" | jq -r '.name // "omni"')
   OMNI_URL=$(echo "$OMNI_SERVER_JSON" | jq -r '.web_ui_url // empty')
   
   if [ -n "$OMNI_IP" ]; then
     log_info "Sidero Omni Public IP: ${OMNI_IP}"
     log_info "Sidero Omni Web Console: ${OMNI_URL}"
+
+    SSH_KEY=$(extract_ssh_key)
+    log_info "Using SSH Key: ${SSH_KEY}"
+
+    wait_for_port "$OMNI_IP" 22 "Sidero Omni SSH" 180
+    retry_command 10 5 run_ssh "$SSH_KEY" "$OMNI_IP" "hostname"
+    wait_for_cloud_init "$SSH_KEY" "$OMNI_IP" "omni (${OMNI_NAME})" "" 420
+
+    log_info "Validating Sidero Omni setup configuration & containers on ${OMNI_IP}..."
+    if ! run_ssh "$SSH_KEY" "$OMNI_IP" bash -s <<'EOF'
+set -euo pipefail
+grep -qs '/var/lib/omni' /proc/mounts || { echo "/var/lib/omni is not mounted"; exit 1; }
+for f in /var/lib/omni/docker-compose.yaml /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc; do
+  test -f "$f" || { echo "Missing $f"; exit 1; }
+done
+if grep -q "dex:" /var/lib/omni/docker-compose.yaml; then
+  test -f /var/lib/omni/config/dex.yaml || { echo "Missing /var/lib/omni/config/dex.yaml"; exit 1; }
+  docker ps --filter "name=^dex$" --filter "status=running" --format '{{.Names}}' | grep -qx "dex" || {
+    echo "dex container is not running"
+    docker compose -f /var/lib/omni/docker-compose.yaml ps || true
+    docker compose -f /var/lib/omni/docker-compose.yaml logs --tail=50 || true
+    exit 1
+  }
+fi
+systemctl is-active --quiet docker || { echo "docker service is not active"; exit 1; }
+docker ps --filter "name=sidero-omni" --filter "status=running" --format '{{.Names}}' | grep -qx "sidero-omni" || {
+  echo "sidero-omni container is not running"
+  docker compose -f /var/lib/omni/docker-compose.yaml ps || true
+  docker compose -f /var/lib/omni/docker-compose.yaml logs --tail=50 || true
+  exit 1
+}
+EOF
+    then
+      log_error "Sidero Omni SSH configuration/container check failed"
+      exit 1
+    fi
+    log_success "Sidero Omni mount, TLS/GPG config, and Docker containers verified via SSH"
 
     log_info "Testing Sidero Omni Web Console HTTPS port 443..."
     if wait_for_port "$OMNI_IP" 443 "Sidero Omni HTTPS UI" 240; then

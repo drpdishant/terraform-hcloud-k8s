@@ -105,6 +105,11 @@ resource "hcloud_server" "k8s_server" {
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k8s_fw.id]
 
+  public_net {
+    ipv4_enabled = true
+    ipv6_enabled = false
+  }
+
   network {
     network_id = hcloud_network.k8s_net.id
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null

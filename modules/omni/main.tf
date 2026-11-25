@@ -75,6 +75,11 @@ resource "hcloud_server" "omni_server" {
   ssh_keys     = [var.ssh_key_id]
   firewall_ids = [var.firewall_id]
 
+  public_net {
+    ipv4_enabled = true
+    ipv6_enabled = false
+  }
+
   network {
     network_id = var.network_id
   }

@@ -5,7 +5,7 @@
 # Ports: Talos API (port 50000), K8s API (port 6443), Omni UI (port 443), Registration (port 8090)
 
 cluster_name         = "test-talos-omni"
-location             = "nbg1"
+location             = "fsn1"
 server_type          = "cx23"
 k8s_distro           = "talos"
 server_count         = 3

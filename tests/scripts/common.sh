@@ -58,7 +58,7 @@ check_prerequisites() {
     fi
   done
 
-  if [[ "$distro" =~ ^talos && ! $(command -v talosctl >/dev/null 2>&1) ]]; then
+  if [[ "$distro" =~ ^talos ]] && ! command -v talosctl >/dev/null 2>&1; then
     log_warn "'talosctl' is not found in PATH. talosctl-specific health checks will be skipped."
   fi
 
@@ -97,10 +97,11 @@ extract_ssh_key() {
     elif [ -f "${HOME}/.ssh/id_rsa" ]; then
       key_path="${HOME}/.ssh/id_rsa"
     else
-      log_warn "No auto-generated SSH key in outputs and no default SSH key found at ~/.ssh/id_ed25519"
+      log_error "No auto-generated SSH key in outputs and no default SSH key found at ~/.ssh/id_ed25519 or ~/.ssh/id_rsa"
+      return 1
     fi
   else
-    echo "$raw_key" > "$key_path"
+    printf '%s\n' "$raw_key" > "$key_path"
     chmod 600 "$key_path"
   fi
 
@@ -173,12 +174,158 @@ retry_command() {
 run_ssh() {
   local key_path="$1"
   local host="$2"
-  local cmd="$3"
+  shift 2
 
   ssh -i "$key_path" \
       -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null \
       -o ConnectTimeout=5 \
       -o LogLevel=ERROR \
-      "root@${host}" "$cmd"
+      "root@${host}" "$@"
+}
+
+# Dump cloud-init logs from a remote host on failure
+dump_cloud_init_logs() {
+  local key_path="$1"
+  local host="$2"
+  local extra_log="${3:-}"
+
+  log_info "Cloud-init status on ${host}:"
+  run_ssh "$key_path" "$host" "cloud-init status --long 2>/dev/null || true" >&2 || true
+
+  if [ -n "$extra_log" ]; then
+    log_info "Last 50 lines of ${extra_log} on ${host}:"
+    run_ssh "$key_path" "$host" "tail -n 50 '${extra_log}' 2>/dev/null || true" >&2 || true
+  fi
+
+  log_info "Last 50 lines of /var/log/cloud-init-output.log on ${host}:"
+  run_ssh "$key_path" "$host" "tail -n 50 /var/log/cloud-init-output.log 2>/dev/null || true" >&2 || true
+}
+
+# Watch cloud-init on a remote node until it completes or fails
+wait_for_cloud_init() {
+  local key_path="$1"
+  local host="$2"
+  local node_label="$3"
+  local extra_log="${4:-}"
+  local timeout="${5:-300}"
+  local start_time
+  start_time=$(date +%s)
+
+  log_info "Watching cloud-init on ${node_label} (${host})..."
+  while true; do
+    local long_out
+    long_out=$(run_ssh "$key_path" "$host" "cloud-init status --long 2>/dev/null || echo 'status: unknown'" || echo "status: unreachable")
+
+    local status_line ext_line
+    status_line=$(echo "$long_out" | grep -E '^status:' | head -n1 || true)
+    ext_line=$(echo "$long_out" | grep -E '^extended_status:' | head -n1 || true)
+
+    # Keep waiting while cloud-init is still running (including 'extended_status: error - running')
+    if [[ "$status_line" == *"running"* || "$ext_line" == *"running"* ]]; then
+      :
+    elif [[ "$status_line" == *"done"* ]]; then
+      local elapsed=$(( $(date +%s) - start_time ))
+      log_success "cloud-init completed cleanly on ${node_label} (${elapsed}s)"
+      return 0
+    elif [[ "$status_line" == *"error"* || "$status_line" == *"degraded"* ]]; then
+      # On Ubuntu 24.04 + Hetzner with ipv6_enabled=false, DataSourceHetzner can log a recoverable
+      # init-local error while modules-config and modules-final (runcmd) still execute normally.
+      if echo "$long_out" | grep -q "failed stage init-local" && ! echo "$long_out" | grep -qE "failed stage (init-network|modules-config|modules-final)"; then
+        local elapsed=$(( $(date +%s) - start_time ))
+        log_warn "cloud-init finished on ${node_label} (${elapsed}s) with non-fatal init-local DataSourceHetzner warning; proceeding to SSH setup checks."
+        return 0
+      fi
+      log_error "cloud-init failed on ${node_label} (${host}): ${status_line}"
+      dump_cloud_init_logs "$key_path" "$host" "$extra_log"
+      return 1
+    fi
+
+    local elapsed=$(( $(date +%s) - start_time ))
+    if [ "$elapsed" -ge "$timeout" ]; then
+      log_error "Timeout (${timeout}s) waiting for cloud-init on ${node_label} (${host}). Last status: ${status_line:-unknown}"
+      dump_cloud_init_logs "$key_path" "$host" "$extra_log"
+      return 1
+    fi
+
+    log_info "cloud-init on ${node_label}: ${ext_line:-${status_line:-unknown}} (${elapsed}s elapsed)..."
+    sleep 5
+  done
+}
+
+# Validate expected K3s/RKE2 node configuration and storage over SSH
+validate_k8s_node_config() {
+  local key_path="$1"
+  local host="$2"
+  local node_name="$3"
+  local distro="$4"
+  local lb_ip="$5"
+  local priv_ip="$6"
+  local service_name="$7"
+  local is_additional="$8"
+  local use_external_db="$9"
+
+  local config_file="/etc/rancher/${distro}/config.yaml"
+  local expected_join_port="6443"
+  [ "$distro" = "rke2" ] && expected_join_port="9345"
+
+  log_info "Validating ${distro^^} setup configuration on ${node_name} (${host})..."
+
+  run_ssh "$key_path" "$host" bash -s -- \
+    "$config_file" "$lb_ip" "$priv_ip" "$service_name" "$expected_join_port" "$is_additional" "$use_external_db" <<'EOF'
+set -euo pipefail
+CONFIG_FILE="$1"
+LB_IP="$2"
+PRIV_IP="$3"
+SERVICE_NAME="$4"
+JOIN_PORT="$5"
+IS_ADDITIONAL="$6"
+USE_EXTERNAL_DB="$7"
+
+test -f "$CONFIG_FILE" || { echo "Missing $CONFIG_FILE"; exit 1; }
+test -f /etc/profile.d/k8s.sh || { echo "Missing /etc/profile.d/k8s.sh"; exit 1; }
+test -f /etc/crictl.yaml || { echo "Missing /etc/crictl.yaml"; exit 1; }
+
+grep -q "tls-san:" "$CONFIG_FILE" || { echo "Missing tls-san in $CONFIG_FILE"; exit 1; }
+grep -q "$LB_IP" "$CONFIG_FILE" || { echo "Missing LB IP ($LB_IP) in $CONFIG_FILE"; exit 1; }
+
+if [ -n "$PRIV_IP" ]; then
+  grep -q "node-ip: \"$PRIV_IP\"" "$CONFIG_FILE" || { echo "Missing node-ip ($PRIV_IP) in $CONFIG_FILE"; exit 1; }
+fi
+
+if [ "$IS_ADDITIONAL" = "true" ]; then
+  grep -q "server: \"https://${LB_IP}:${JOIN_PORT}\"" "$CONFIG_FILE" || { echo "Missing server join URL in $CONFIG_FILE"; exit 1; }
+fi
+
+if [ "$USE_EXTERNAL_DB" = "true" ]; then
+  grep -q "datastore-endpoint:" "$CONFIG_FILE" || { echo "Missing datastore-endpoint in $CONFIG_FILE"; exit 1; }
+else
+  grep -qs '/var/lib/rancher' /proc/mounts || { echo "/var/lib/rancher is not mounted"; exit 1; }
+fi
+
+systemctl is-active --quiet "$SERVICE_NAME" || { echo "Service $SERVICE_NAME is not active"; exit 1; }
+EOF
+
+  log_success "Configuration and service '${service_name}' verified on ${node_name}"
+}
+
+# Validate external PostgreSQL datastore node over SSH
+validate_datastore_node() {
+  local key_path="$1"
+  local db_public_ip="$2"
+  local db_name="$3"
+
+  log_step "Validating External PostgreSQL Datastore (${db_name} @ ${db_public_ip})"
+  wait_for_port "$db_public_ip" 22 "Datastore Node SSH" 180
+  retry_command 10 5 run_ssh "$key_path" "$db_public_ip" "hostname"
+  wait_for_cloud_init "$key_path" "$db_public_ip" "datastore (${db_name})" "/var/log/postgres-cloud-init.log" 300
+
+  run_ssh "$key_path" "$db_public_ip" bash -s <<'EOF'
+set -euo pipefail
+grep -qs '/var/lib/postgresql' /proc/mounts || { echo "/var/lib/postgresql is not mounted"; exit 1; }
+systemctl is-active --quiet postgresql || { echo "postgresql service is not active"; exit 1; }
+sudo -u postgres pg_isready -q || { echo "pg_isready failed"; exit 1; }
+EOF
+
+  log_success "External PostgreSQL datastore (${db_name}) verified"
 }
