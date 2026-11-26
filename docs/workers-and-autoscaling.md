@@ -11,17 +11,18 @@ Each entry in `worker_groups` defines a pool of worker nodes with its own server
 ```hcl
 worker_groups = {
   general = {
-    count       = 1
-    min_count   = 1
-    max_count   = 3
-    node_type   = "cx23"
-    volume_size = 10
-    labels      = { role = "general", tier = "app" }
-    taints      = []
+    count               = 0
+    min_count           = 0
+    max_count           = 3
+    node_type           = "cx23"
+    fallback_node_types = ["cpx22", "cx33"]
+    volume_size         = 10
+    labels              = { role = "general", tier = "app" }
+    taints              = []
   }
   compute = {
-    count       = 1
-    min_count   = 1
+    count       = 0
+    min_count   = 0
     max_count   = 2
     node_type   = "cpx31"
     volume_size = 0
@@ -71,8 +72,9 @@ flowchart TD
 
 ### Option B: Karpenter Hetzner Provider (`worker_autoscaler_provider = "karpenter"`)
 - Deployed by [`modules/karpenter-worker/`](../modules/karpenter-worker/) via Helm (`oci://ghcr.io/stubbi/charts/karpenter-provider-hetzner`, default `v3.1.0`).
-- Creates a `karpenter-userdata-<group>` Secret, an `HCloudNodeClass` (`karpenter.hetzner.cloud/v1` with `enablePublicIPv6: false` and `placementGroupStrategy: "none"`), and a `NodePool` (`karpenter.sh/v1`) per worker group.
-- Example test config: [`tests/configs/talos-karpenter.tfvars`](../tests/configs/talos-karpenter.tfvars).
+- Creates a `karpenter-userdata-<group>` Secret, an `HCloudNodeClass` (`karpenter.hetzner.cloud/v1` with `enablePublicIPv4 = !var.enable_nat_gateway`, `enablePublicIPv6: false`, `placementGroupStrategy = var.karpenter_placement_group_strategy`, and `imageSelector` matching `os`, `version`, `arch`, and `schematic`), and a `NodePool` (`karpenter.sh/v1`) per worker group supporting `fallback_node_types`.
+- Note: `karpenter_placement_group_strategy` defaults to `"none"` because `karpenter-provider-hetzner` `v3.1.0` rejects placement group creation with `invalid input in field 'labels'` when set to `"spread"`.
+- Example test configs: [`tests/configs/talos-karpenter.tfvars`](../tests/configs/talos-karpenter.tfvars) and [`tests/configs/rke2-karpenter.tfvars`](../tests/configs/rke2-karpenter.tfvars).
 
 ---
 

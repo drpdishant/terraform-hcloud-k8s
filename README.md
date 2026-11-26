@@ -195,15 +195,20 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="input_datastore_type"></a> [datastore\_type](#input\_datastore\_type) | Server type for the PostgreSQL HA datastore node | `string` | `"cx23"` | no |
 | <a name="input_datastore_volume_size"></a> [datastore\_volume\_size](#input\_datastore\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for PostgreSQL state persistence | `number` | `10` | no |
 | <a name="input_db_password"></a> [db\_password](#input\_db\_password) | Custom password for PostgreSQL database. If empty, a random password is generated. | `string` | `""` | no |
+| <a name="input_enable_hcloud_ccm"></a> [enable\_hcloud\_ccm](#input\_enable\_hcloud\_ccm) | Deploy Hetzner Cloud Controller Manager (hcloud-ccm) and CSI Driver (hcloud-csi) on standalone Talos clusters | `bool` | `true` | no |
+| <a name="input_enable_nat_gateway"></a> [enable\_nat\_gateway](#input\_enable\_nat\_gateway) | Enable NAT gateway egress routing (0.0.0.0/0) so worker nodes can run without public IPv4 addresses | `bool` | `false` | no |
 | <a name="input_enable_omni"></a> [enable\_omni](#input\_enable\_omni) | Set to true to provision a dedicated Sidero Omni management server instance for Talos cluster management | `bool` | `false` | no |
+| <a name="input_enable_talos_disk_encryption"></a> [enable\_talos\_disk\_encryption](#input\_enable\_talos\_disk\_encryption) | Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs, not pre-formatted hcloud snapshots) | `bool` | `false` | no |
 | <a name="input_enable_worker_autoscaler"></a> [enable\_worker\_autoscaler](#input\_enable\_worker\_autoscaler) | Deploy worker autoscaling (Cluster Autoscaler or Karpenter) for worker\_groups | `bool` | `false` | no |
 | <a name="input_flannel_backend"></a> [flannel\_backend](#input\_flannel\_backend) | Flannel CNI backend overlay mode (wireguard-native for NAT bypass & encryption, vxlan, or none) | `string` | `"wireguard-native"` | no |
 | <a name="input_hcloud_token"></a> [hcloud\_token](#input\_hcloud\_token) | Hetzner Cloud API token | `string` | n/a | yes |
 | <a name="input_k8s_data_volume_size"></a> [k8s\_data\_volume\_size](#input\_k8s\_data\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for embedded Kubernetes state persistence (/var/lib/rancher) when server\_count = 1 | `number` | `10` | no |
 | <a name="input_k8s_distro"></a> [k8s\_distro](#input\_k8s\_distro) | Kubernetes server distribution ('k3s', 'rke2', or 'talos') | `string` | `"k3s"` | no |
 | <a name="input_k8s_version"></a> [k8s\_version](#input\_k8s\_version) | Kubernetes release tag (e.g., v1.36.2+k3s1, v1.30.3+rke2r1, v1.30.0) or update channel (stable, latest) | `string` | `"v1.36.2+k3s1"` | no |
+| <a name="input_karpenter_placement_group_strategy"></a> [karpenter\_placement\_group\_strategy](#input\_karpenter\_placement\_group\_strategy) | Hetzner placement group strategy for Karpenter HCloudNodeClass ('none' or 'spread') | `string` | `"none"` | no |
 | <a name="input_karpenter_version"></a> [karpenter\_version](#input\_karpenter\_version) | karpenter-provider-hetzner Helm chart version when worker\_autoscaler\_provider = 'karpenter' | `string` | `"v3.1.0"` | no |
 | <a name="input_location"></a> [location](#input\_location) | Hetzner Cloud datacenter location (e.g., nbg1, fsn1, hel1) | `string` | `"nbg1"` | no |
+| <a name="input_nat_gateway_mode"></a> [nat\_gateway\_mode](#input\_nat\_gateway\_mode) | NAT gateway architecture when enable\_nat\_gateway = true ('dedicated' for a dedicated NAT VM, or 'control\_plane' to route worker egress through control plane nodes) | `string` | `"dedicated"` | no |
 | <a name="input_network_cidr"></a> [network\_cidr](#input\_network\_cidr) | CIDR range for the private network | `string` | `"10.0.0.0/16"` | no |
 | <a name="input_omni_admin_email"></a> [omni\_admin\_email](#input\_omni\_admin\_email) | Admin user email address for Dex OIDC and Sidero Omni initial user | `string` | `"admin@omni.internal"` | no |
 | <a name="input_omni_admin_password"></a> [omni\_admin\_password](#input\_omni\_admin\_password) | Admin user password for Dex OIDC login (leave empty to auto-generate) | `string` | `""` | no |
@@ -221,7 +226,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="input_talos_schematic_id"></a> [talos\_schematic\_id](#input\_talos\_schematic\_id) | Talos Image Factory schematic ID used by hcloud-talos/imager to build/upload the Hetzner snapshot | `string` | `"ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"` | no |
 | <a name="input_talos_version"></a> [talos\_version](#input\_talos\_version) | Talos Linux release version (e.g., v1.14.5) | `string` | `"v1.14.5"` | no |
 | <a name="input_worker_autoscaler_provider"></a> [worker\_autoscaler\_provider](#input\_worker\_autoscaler\_provider) | Autoscaler implementation when enable\_worker\_autoscaler = true ('cluster-autoscaler' or 'karpenter') | `string` | `"cluster-autoscaler"` | no |
-| <a name="input_worker_groups"></a> [worker\_groups](#input\_worker\_groups) | Map of worker node groups with configurable count, min\_count, max\_count, node\_type, volume\_size (GB), Kubernetes labels, and taints | `map(object(...))` | `{}` | no |
+| <a name="input_worker_groups"></a> [worker\_groups](#input\_worker\_groups) | Map of worker node groups with configurable count, min\_count, max\_count, node\_type, fallback\_node\_types, volume\_size (GB), Kubernetes labels, and taints | `map(object(...))` | `{}` | no |
 
 ## Outputs
 
@@ -232,10 +237,11 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="output_cluster_token"></a> [cluster\_token](#output\_cluster\_token) | Bootstrap / Cluster join token for adding server or agent nodes |
 | <a name="output_control_plane_servers"></a> [control\_plane\_servers](#output\_control\_plane\_servers) | Control plane server details |
 | <a name="output_datastore_server"></a> [datastore\_server](#output\_datastore\_server) | PostgreSQL HA datastore server details (null if using embedded SQLite/etcd datastore) |
-| <a name="output_k8s_data_volume"></a> [k8s\_data\_volume](#output\_k8s\_data\_volume) | Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore) |
+| <a name="output_k8s_data_volume"></a> [k8s\_data\_volume](#output\_k8s\_data\_volume) | Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore or Talos) |
 | <a name="output_k8s_load_balancer_ip"></a> [k8s\_load\_balancer\_ip](#output\_k8s\_load\_balancer\_ip) | Public IP address of the Hetzner Load Balancer for K8s API server (port 6443) |
 | <a name="output_kubeconfig"></a> [kubeconfig](#output\_kubeconfig) | Generated Kubernetes kubeconfig (for standalone Talos clusters) |
 | <a name="output_kubeconfig_command"></a> [kubeconfig\_command](#output\_kubeconfig\_command) | Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP |
+| <a name="output_nat_gateway"></a> [nat\_gateway](#output\_nat\_gateway) | NAT gateway details (null if enable\_nat\_gateway = false) |
 | <a name="output_omni_server"></a> [omni\_server](#output\_omni\_server) | Sidero Omni Management Server details (null if enable\_omni = false) |
 | <a name="output_ssh_private_key"></a> [ssh\_private\_key](#output\_ssh\_private\_key) | Auto-generated private SSH key (if no external public key was provided) |
 | <a name="output_talosconfig"></a> [talosconfig](#output\_talosconfig) | Generated talosctl client configuration (for standalone Talos clusters) |
