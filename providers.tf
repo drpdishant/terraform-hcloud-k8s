@@ -45,5 +45,3 @@ provider "hcloud" {
 provider "imager" {
   token = var.hcloud_token
 }
-
-provider "talos" {}
