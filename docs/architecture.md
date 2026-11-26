@@ -258,3 +258,60 @@ flowchart TD
     OMNI <--> OMNI_VOL
     FW -.- Private_Network
 ```
+
+---
+
+## Scenario 5: Standalone Talos Linux HA + Worker Groups & Autoscaling
+
+- **Distribution**: Talos Linux (`k8s_distro = "talos"`, `talos_version = "v1.14.5"`, `enable_omni = false`)
+- **Image & Bootstrap**: `hcloud-talos/imager` builds/uploads the Hetzner snapshot (`talos_schematic_id`); `siderolabs/talos` generates `v1alpha1` + `KubeNodeConfig` (`nodeIP.validSubnets = [10.0.1.0/24]`) and bootstraps etcd via [`talos.tf`](../talos.tf)
+- **Worker Groups**: [`modules/worker/`](../modules/worker/) & [`workers.tf`](../workers.tf) provision heterogeneous pools (`labels`, `taints`, `node_type`, optional `hcloud_volume`)
+- **Autoscaling**: [`autoscaler.tf`](../autoscaler.tf) deploys either **Kubernetes Cluster Autoscaler** (`worker_autoscaler_provider = "cluster-autoscaler"`) or **Karpenter Hetzner Provider** (`worker_autoscaler_provider = "karpenter"` via [`modules/karpenter-worker/`](../modules/karpenter-worker/)) on the control plane nodes
+
+```mermaid
+---
+config:
+  layout: elk
+  theme: dark
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
+flowchart TD
+    subgraph External["Provisioning & Clients"]
+        TF["Terraform (hcloud + imager + talos)"]
+        Factory["Talos Image Factory (.raw.xz)"]
+        Client["kubectl / talosctl"]
+    end
+
+    subgraph Hetzner_Cloud["Hetzner Cloud (fsn1 / nbg1)"]
+        LB["Hetzner Load Balancer (:6443, :50000)"]
+
+        subgraph Private_Network["Hetzner Private Network (10.0.0.0/16)"]
+            subgraph Control_Plane["Talos Control Plane (10.0.1.X)"]
+                CP["cp-1..3 (cx23)\n• etcd + kube-apiserver\n• Cluster Autoscaler / Karpenter"]
+            end
+
+            subgraph Worker_Groups["Worker Groups (modules/worker)"]
+                WK1["wk-general-1 (cx23, 10GB Vol)\nrole=general"]
+                WK2["wk-compute-1 (cpx31)\nrole=compute | taint: NoExecute"]
+                AUTO["Autoscaled Nodes (10.0.1.X)\nCluster Autoscaler / Karpenter NodeClaim"]
+            end
+        end
+    end
+
+    Factory -->|"imager_image snapshot"| TF
+    TF -->|"talos_machine_configuration"| CP
+    TF -->|"workers.tf"| WK1
+    TF -->|"workers.tf"| WK2
+    Client -->|"HTTPS :6443 / :50000"| LB
+    LB -->|"Private IP :6443 / :50000"| CP
+    CP -->|"Hetzner Cloud API"| AUTO
+    WK1 ---|"Flannel VXLAN (eth1)"| CP
+    WK2 ---|"Flannel VXLAN (eth1)"| CP
+    AUTO ---|"Flannel VXLAN (eth1)"| CP
+```
