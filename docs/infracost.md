@@ -14,6 +14,8 @@ This document provides estimated monthly cost breakdowns, component pricing refe
 | **Scenario 2: Multi-Node RKE2/Talos Production HA** (`rke2`/`talos`, `server_count=3`, `embedded`) | 3x `cx23` (€11.55) | 1x `lb11` (€5.35) | 3x 10GB (€1.44) | **€0.00** | **~€18.34 / month**<br>*(approx. $20.10/mo)* |
 | **Scenario 3: Multi-Node HA External DB** (`k3s`/`rke2`, `server_count=3`, `external`) | 3x `cx23` CP +<br>1x `cx23` DB (€15.40) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | **€0.00** | **~€21.23 / month**<br>*(approx. $23.30/mo)* |
 | **Scenario 4: Talos Linux + Sidero Omni Platform** (`talos`, `server_count=3`, `enable_omni=true`) | 3x `cx23` CP +<br>1x `cx23` Omni (€15.40) | 1x `lb11` (€5.35) | 3x 10GB +<br>1x 20GB (€2.40) | **€0.00** | **~€23.15 / month**<br>*(approx. $25.40/mo)* |
+| **Scenario 5: Talos HA + Autoscaling Workers** (`talos`, `server_count=3`, `worker_groups`: 2x `cx23` baseline, `cluster-autoscaler` / `karpenter`) | 3x `cx23` CP +<br>2x `cx23` Workers (€19.25) | 1x `lb11` (€5.35) | 3x 10GB CP +<br>1x 10GB Worker (€1.92) | **€0.00** | **~€26.52 / month** baseline<br>*(+€3.85/mo per autoscaled `cx23`)* |
+| **Scenario 6: Hybrid Cloud + Hetzner Robot GPU (vLLM)** (`talos`, 3x `cx23` CP + 1x `cx23` general + vSwitch + Robot GPU) | 4x `cx23` Cloud (€15.40) +<br>Robot GPU *(separate)* | 1x `lb11` (€5.35) | 4x 10GB (€1.92) | **€0.00** *(incl. vSwitch)* | **~€22.67 / month** Cloud<br>*(+ Hetzner Robot GPU server)* |
 
 ---
 
@@ -22,19 +24,20 @@ This document provides estimated monthly cost breakdowns, component pricing refe
 1. **Server Instances (`cx23`)**: Shared x86 AMD/Intel, 2 vCPU, 4GB RAM, 40GB NVMe Disk — **€3.85 / month**
 2. **Load Balancer (`lb11`)**: Hetzner Load Balancer LB11 (up to 20k connections) — **€5.35 / month**
 3. **Cloud Volumes**: Hetzner Cloud Block Storage — **€0.048 per GB / month**
-4. **Private Networks & Firewalls**: Internal private networking and cloud firewall rules — **€0.00 / month** (Free)
+4. **Private Networks, Firewalls & vSwitch**: Internal private networking, cloud firewall rules, and Hetzner vSwitch bridging — **€0.00 / month** (Free)
+5. **CNI & Autoscalers (`Cilium`, `Cluster Autoscaler`, `Karpenter`)**: In-cluster controllers running on existing control plane capacity — **€0.00 / month** (compute-only for scaled worker nodes)
 
 ---
 
 ## Cost vs. Trade-offs Matrix
 
-| Criteria | Scenario 1: Single-Node Embedded | Scenario 2: Multi-Node HA Embedded etcd | Scenario 3: Multi-Node External PostgreSQL | Scenario 4: Talos + Sidero Omni Platform |
-| :--- | :---: | :---: | :---: | :---: |
-| **Monthly Cost** | 🟢 **Lowest (~€9.68)** | 🟡 **Moderate (~€18.34)** | 🟠 **Higher (~€21.23)** | 🔴 **Highest (~€23.15)** |
-| **High Availability (HA)** | ❌ None (Single Point of Failure) | ✅ 100% HA (1-node fault tolerance) | ✅ 100% HA (Stateless CP) | ✅ 100% HA (Quorum + Omni) |
-| **Rolling Update SLA** | ⚠️ Brief API Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime |
-| **Security Architecture** | 🟡 Standard Linux (SSH/Bash) | 🟢 CIS Benchmark (RKE2) | 🟡 Standard Linux | 🟢 Immutable OS (No SSH/Bash) |
-| **Operational Complexity** | 🟢 Minimal | 🟡 Moderate | 🟠 High (DB Maintenance) | 🟢 Low (Centralized UI) |
+| Criteria | Scenario 1: Single-Node Embedded | Scenario 2: Multi-Node HA Embedded etcd | Scenario 3: Multi-Node External PostgreSQL | Scenario 4: Talos + Sidero Omni Platform | Scenario 5: Talos HA + Autoscaling Workers | Scenario 6: Hybrid Cloud + Robot GPU (vLLM) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Monthly Cost** | 🟢 **Lowest (~€9.68)** | 🟡 **Moderate (~€18.34)** | 🟠 **Higher (~€21.23)** | 🟠 **Higher (~€23.15)** | 🟡 **Elastic (~€26.52+)** | 🔴 **Cloud ~€22.67 + Robot GPU** |
+| **High Availability (HA)** | ❌ None (Single Point of Failure) | ✅ 100% HA (1-node fault tolerance) | ✅ 100% HA (Stateless CP) | ✅ 100% HA (Quorum + Omni) | ✅ 100% HA + Elastic Workers | ✅ 100% HA + Dedicated GPU |
+| **Rolling Update SLA** | ⚠️ Brief API Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime |
+| **Security Architecture** | 🟡 Standard Linux (SSH/Bash) | 🟢 CIS Benchmark (RKE2) | 🟡 Standard Linux | 🟢 Immutable OS (No SSH/Bash) | 🟢 Immutable OS + Cilium eBPF | 🟢 Immutable OS + vSwitch Isolation |
+| **Operational Complexity** | 🟢 Minimal | 🟡 Moderate | 🟠 High (DB Maintenance) | 🟢 Low (Centralized UI) | 🟡 Moderate (Automated Scaling) | 🟠 Higher (vSwitch + Bare-Metal GPU) |
 
 ---
 
@@ -97,12 +100,42 @@ This document provides estimated monthly cost breakdowns, component pricing refe
 
 ---
 
+### Scenario 5: Talos HA + Autoscaling Workers (`~€26.52 / month` baseline)
+
+- **Features**:
+  - 3x `cx23` Talos control plane nodes + `worker_groups` (`general` + `compute` pools) with **Cilium eBPF** CNI.
+  - Elastic worker scaling via **Cluster Autoscaler** or **Karpenter** (`karpenter-provider-hetzner`), scaling up on pending pods and consolidating/scaling down idle nodes.
+- **Trade-offs**:
+  - Scales compute cost dynamically (+€3.85/mo per additional `cx23`, billed hourly on Hetzner Cloud).
+- **When to Choose**:
+  - Production workloads with variable traffic or bursty CI/batch/API demand where you want pay-as-you-scale worker capacity.
+
+---
+
+### Scenario 6: Hybrid Hetzner Cloud + Hetzner Robot GPU for vLLM (`~€22.67 / month` Cloud + Robot GPU)
+
+- **Features**:
+  - Hetzner Cloud control plane (3x `cx23`) + autoscaling general worker pool (`1x cx23` baseline) bridged over a free **Hetzner vSwitch** (`10.0.2.0/24`) to dedicated **Hetzner Robot** GPU servers.
+  - GPU nodes are tainted (`nvidia.com/gpu=present:NoSchedule`) so only **vLLM** inference pods schedule on bare-metal GPUs while general services scale elastically in Cloud.
+- **Trade-offs**:
+  - Hetzner Robot servers are billed separately on a monthly/setup basis in Robot Console; requires vSwitch VLAN configuration.
+- **When to Choose**:
+  - AI/LLM inference platforms serving **vLLM** models on dedicated bare-metal GPUs while keeping Kubernetes control plane and general application tiers cost-efficient on Hetzner Cloud.
+
+---
+
 ## Decision Matrix Summary
 
 ```text
 Do you need High Availability (Zero-Downtime SLA)?
  ├── ❌ NO  ──► Scenario 1: Single-Node K3s / Talos Embedded (~€9.68/mo) [Best for Dev/Staging]
  └── ✅ YES
+      ├── Do you run dedicated GPU / vLLM workloads on Hetzner Robot?
+      │    └── ✅ YES ──► Scenario 6: Hybrid Cloud + Hetzner Robot GPU (~€22.67/mo Cloud + Robot GPU)
+      │
+      ├── Do you need elastic worker autoscaling (Cluster Autoscaler or Karpenter)?
+      │    └── ✅ YES ──► Scenario 5: Talos HA + Autoscaling Workers (~€26.52/mo baseline)
+      │
       ├── Do you require an Immutable OS with Centralized Management UI?
       │    └── ✅ YES ──► Scenario 4: Talos Linux + Sidero Omni Platform (~€23.15/mo)
       │
