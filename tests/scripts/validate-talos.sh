@@ -139,6 +139,19 @@ if [ -f "$TALOS_KUBECONFIG" ]; then
     --expected-nodes "$EXPECTED_NODES" \
     --distro "talos" \
     --timeout 400
+
+  if KUBECONFIG="$TALOS_KUBECONFIG" kubectl -n kube-system get deployment cluster-autoscaler >/dev/null 2>&1; then
+    log_step "Step 5: Verifying Cluster Autoscaler Deployment"
+    KUBECONFIG="$TALOS_KUBECONFIG" kubectl -n kube-system rollout status deployment/cluster-autoscaler --timeout=120s
+    log_success "Cluster Autoscaler deployment is healthy"
+  fi
+
+  if KUBECONFIG="$TALOS_KUBECONFIG" kubectl -n kube-system get deployment karpenter-provider-hetzner >/dev/null 2>&1; then
+    log_step "Step 5: Verifying Karpenter Hetzner Provider Deployment"
+    KUBECONFIG="$TALOS_KUBECONFIG" kubectl -n kube-system rollout status deployment/karpenter-provider-hetzner --timeout=120s
+    KUBECONFIG="$TALOS_KUBECONFIG" kubectl get hcloudnodeclasses,nodepools
+    log_success "Karpenter Hetzner Provider deployment is healthy"
+  fi
 else
   log_info "Kubeconfig was not fetched directly via talosctl; cluster API port 6443 verified."
 fi

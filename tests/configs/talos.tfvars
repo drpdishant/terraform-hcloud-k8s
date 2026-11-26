@@ -4,19 +4,22 @@
 # Ports: Talos API (port 50000), Kubernetes API (port 6443)
 # Use case: Secure immutable Linux OS managed via talosctl
 
-cluster_name         = "test-talos"
-location             = "fsn1"
-server_type          = "cx23"
-k8s_distro           = "talos"
-server_count         = 3
-datastore_mode       = "embedded"
-k8s_data_volume_size = 10
-talos_version        = "v1.14.5"
-enable_omni          = false
+cluster_name             = "test-talos"
+location                 = "fsn1"
+server_type              = "cx23"
+k8s_distro               = "talos"
+server_count             = 3
+datastore_mode           = "embedded"
+k8s_data_volume_size     = 10
+talos_version            = "v1.14.5"
+enable_omni              = false
+enable_worker_autoscaler = true
 
 worker_groups = {
   general = {
     count       = 1
+    min_count   = 1
+    max_count   = 3
     node_type   = "cx23"
     volume_size = 10
     labels      = { role = "general", tier = "app" }
@@ -24,6 +27,8 @@ worker_groups = {
   }
   compute = {
     count       = 1
+    min_count   = 1
+    max_count   = 2
     node_type   = "cx23"
     volume_size = 0
     labels      = { role = "compute" }

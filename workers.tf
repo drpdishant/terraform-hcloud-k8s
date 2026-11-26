@@ -55,6 +55,10 @@ resource "hcloud_server" "k8s_worker" {
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.main.id]
   firewall_ids = [hcloud_firewall.k8s_fw.id]
+  labels = {
+    "hcloud/node-group" = each.value.group
+    "managed-by"        = "terraform"
+  }
 
   public_net {
     ipv4_enabled = true

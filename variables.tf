@@ -181,15 +181,45 @@ variable "cluster_token" {
 }
 
 variable "worker_groups" {
-  description = "Map of worker node groups with configurable count, node_type, volume_size (GB), Kubernetes labels, and taints"
+  description = "Map of worker node groups with configurable count, min_count, max_count, node_type, volume_size (GB), Kubernetes labels, and taints"
   type = map(object({
     count       = optional(number, 1)
+    min_count   = optional(number)
+    max_count   = optional(number)
     node_type   = optional(string, "cx23")
     volume_size = optional(number, 0)
     labels      = optional(map(string), {})
     taints      = optional(list(string), [])
   }))
   default = {}
+}
+
+variable "enable_worker_autoscaler" {
+  description = "Deploy Kubernetes Cluster Autoscaler (Hetzner provider) to autoscale worker_groups between min_count and max_count"
+  type        = bool
+  default     = false
+}
+
+variable "cluster_autoscaler_version" {
+  description = "Container image tag for registry.k8s.io/autoscaling/cluster-autoscaler"
+  type        = string
+  default     = "v1.36.2"
+}
+
+variable "worker_autoscaler_provider" {
+  description = "Autoscaler implementation when enable_worker_autoscaler = true ('cluster-autoscaler' or 'karpenter')"
+  type        = string
+  default     = "cluster-autoscaler"
+  validation {
+    condition     = contains(["cluster-autoscaler", "karpenter"], var.worker_autoscaler_provider)
+    error_message = "worker_autoscaler_provider must be 'cluster-autoscaler' or 'karpenter'."
+  }
+}
+
+variable "karpenter_version" {
+  description = "karpenter-provider-hetzner Helm chart version when worker_autoscaler_provider = 'karpenter'"
+  type        = string
+  default     = "v3.1.0"
 }
 
 variable "db_password" {
