@@ -140,6 +140,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 
 - 📐 **[Architecture Diagrams & Scenarios](docs/architecture.md)** — Mermaid flowcharts for all deployment topologies (Single-node K3s, Multi-node RKE2 HA, External PostgreSQL, and Talos + Sidero Omni).
 - 🧩 **[Worker Groups & Autoscaling Guide](docs/workers-and-autoscaling.md)** — Heterogeneous `worker_groups`, `modules/worker/`, Kubernetes Cluster Autoscaler, and Karpenter Hetzner Provider (`modules/karpenter-worker/`).
+- 🎮 **[Hetzner Robot GPU (vLLM) Onboarding](docs/hetzner-robot-gpu-talos.md)** — Hybrid Hetzner Cloud + Hetzner Robot GPU architecture, vSwitch bridging, Talos NVIDIA setup, taints, and vLLM deployment.
 - 💾 **[Datastore Modes & Persistence Guide](docs/datastore-modes.md)** — Embedded etcd/SQLite vs External PostgreSQL, static IP enforcement, and etcd quorum math.
 - ⚡ **[Talos Linux & Sidero Omni Guide](docs/talos-and-omni.md)** — `hcloud-talos/imager`, `siderolabs/talos` bootstrap, `talosctl` usage, and Sidero Omni management server setup.
 - 🔄 **[Upgrades & Server Replacements](docs/upgrades-and-replacements.md)** — Sequential rolling updates, `create_before_destroy` ordering, and zero-downtime maintenance.
