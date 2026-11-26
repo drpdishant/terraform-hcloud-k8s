@@ -28,23 +28,49 @@ data "talos_machine_configuration" "controlplane" {
   talos_version    = var.talos_version
 
   config_patches = [
-    yamlencode({
-      machine = {
-        certSANs = [var.load_balancer_ip]
-        network = {
-          interfaces = [
-            {
-              interface = "eth0"
-              dhcp      = true
-            },
-            {
-              interface = "eth1"
-              dhcp      = true
+    yamlencode(merge(
+      {
+        machine = merge(
+          {
+            certSANs = [var.load_balancer_ip]
+            network = {
+              interfaces = [
+                {
+                  interface = "eth0"
+                  dhcp      = true
+                },
+                {
+                  interface = "eth1"
+                  dhcp      = true
+                }
+              ]
             }
-          ]
-        }
+          },
+          var.enable_cp_nat_gateway ? {
+            sysctls = {
+              "net.ipv4.ip_forward" = "1"
+            }
+          } : {},
+          var.enable_talos_disk_encryption ? {
+            systemDiskEncryption = {
+              state = {
+                provider = "luks2"
+                keys     = [{ nodeID = {}, slot = 0 }]
+              }
+              ephemeral = {
+                provider = "luks2"
+                keys     = [{ nodeID = {}, slot = 0 }]
+              }
+            }
+          } : {}
+        )
+        cluster = var.enable_hcloud_ccm ? {
+          externalCloudProvider = {
+            enabled = true
+          }
+        } : {}
       }
-    }),
+    )),
     yamlencode(merge(
       {
         apiVersion = "v1alpha1"
@@ -61,7 +87,7 @@ data "talos_machine_configuration" "controlplane" {
 locals {
   controlplane_config = var.enable_omni ? "" : join("\n---\n", [
     for doc in split("\n---\n", data.talos_machine_configuration.controlplane[0].machine_configuration) :
-    doc if !strcontains(doc, "kind: KubeFlannelCNIConfig")
+    doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")
   ])
 
   user_data = [

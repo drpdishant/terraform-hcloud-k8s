@@ -1,11 +1,12 @@
 locals {
   group_metadata = {
     for group_name, group in var.worker_groups : group_name => {
-      node_type = group.node_type
-      min_count = coalesce(group.min_count, group.count)
-      max_count = coalesce(group.max_count, group.count)
-      labels    = merge(group.labels, { "hcloud/node-group" = group_name })
-      taints    = group.taints
+      node_type           = group.node_type
+      fallback_node_types = group.fallback_node_types
+      min_count           = coalesce(group.min_count, group.count)
+      max_count           = coalesce(group.max_count, group.count)
+      labels              = merge(group.labels, { "hcloud/node-group" = group_name })
+      taints              = group.taints
       taint_objects = [
         for t in group.taints : {
           key = (
@@ -53,22 +54,60 @@ data "talos_machine_configuration" "worker" {
   talos_version    = var.talos_version
 
   config_patches = [
-    yamlencode({
-      machine = {
-        network = {
-          interfaces = [
-            {
-              interface = "eth0"
-              dhcp      = true
-            },
-            {
-              interface = "eth1"
-              dhcp      = true
+    yamlencode(merge(
+      {
+        machine = merge(
+          {
+            network = {
+              interfaces = concat(
+                [
+                  merge(
+                    {
+                      interface = "eth0"
+                      dhcp      = true
+                    },
+                    var.enable_public_ipv4 ? {} : {
+                      routes = [
+                        {
+                          network = "0.0.0.0/0"
+                          gateway = cidrhost(var.network_cidr, 1)
+                        },
+                        {
+                          network = "${cidrhost(var.network_cidr, 1)}/32"
+                        }
+                      ]
+                    }
+                  )
+                ],
+                var.enable_public_ipv4 ? [
+                  {
+                    interface = "eth1"
+                    dhcp      = true
+                  }
+                ] : []
+              )
             }
-          ]
-        }
+          },
+          var.enable_talos_disk_encryption ? {
+            systemDiskEncryption = {
+              state = {
+                provider = "luks2"
+                keys     = [{ nodeID = {}, slot = 0 }]
+              }
+              ephemeral = {
+                provider = "luks2"
+                keys     = [{ nodeID = {}, slot = 0 }]
+              }
+            }
+          } : {}
+        )
+        cluster = var.enable_hcloud_ccm ? {
+          externalCloudProvider = {
+            enabled = true
+          }
+        } : {}
       }
-    }),
+    )),
     yamlencode(merge(
       {
         apiVersion = "v1alpha1"
@@ -114,7 +153,7 @@ locals {
             taints           = g.talos_taints
             }) : join("\n---\n", [
             for doc in split("\n---\n", data.talos_machine_configuration.worker[group_name].machine_configuration) :
-            doc if !strcontains(doc, "kind: KubeFlannelCNIConfig")
+            doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")
           ])
         )
       )

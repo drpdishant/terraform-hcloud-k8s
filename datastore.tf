@@ -54,7 +54,7 @@ resource "hcloud_volume_attachment" "datastore_vol_attach" {
 
 # Dedicated Hetzner Volume for embedded Kubernetes state persistence (/var/lib/rancher)
 resource "hcloud_volume" "k8s_data_vol" {
-  count     = local.use_external_datastore ? 0 : var.server_count
+  count     = local.use_external_datastore || var.k8s_distro == "talos" ? 0 : var.server_count
   name      = "${local.cluster_prefix}-${var.k8s_distro}-data-vol-${count.index + 1}"
   size      = var.k8s_data_volume_size
   location  = var.location
@@ -63,7 +63,7 @@ resource "hcloud_volume" "k8s_data_vol" {
 }
 
 resource "hcloud_volume_attachment" "k8s_data_vol_attach" {
-  count     = local.use_external_datastore ? 0 : var.server_count
+  count     = local.use_external_datastore || var.k8s_distro == "talos" ? 0 : var.server_count
   volume_id = hcloud_volume.k8s_data_vol[count.index].id
   server_id = hcloud_server.k8s_server[count.index].id
   automount = false

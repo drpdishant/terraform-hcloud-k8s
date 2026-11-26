@@ -74,6 +74,9 @@ module "talos" {
   k8s_data_volume_ids                = [for v in hcloud_volume.k8s_data_vol : v.id]
   allow_scheduling_on_control_planes = length(var.worker_groups) == 0
   subnetwork_cidr                    = var.subnetwork_cidr
+  enable_hcloud_ccm                  = var.enable_hcloud_ccm
+  enable_talos_disk_encryption       = var.enable_talos_disk_encryption
+  enable_cp_nat_gateway              = var.enable_nat_gateway && var.nat_gateway_mode == "control_plane"
 }
 
 # Sidero Omni Submodule Call
@@ -106,8 +109,10 @@ resource "imager_image" "talos" {
   server_type  = var.server_type
   description  = "talos-${var.talos_version}-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}"
   labels = {
-    os      = "talos"
-    version = var.talos_version
+    os        = "talos"
+    version   = var.talos_version
+    arch      = startswith(var.server_type, "cax") ? "arm" : "x86"
+    schematic = substr(var.talos_schematic_id, 0, 12)
   }
   timeouts {
     create = "15m"

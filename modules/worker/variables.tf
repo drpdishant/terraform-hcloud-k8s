@@ -43,15 +43,16 @@ variable "omni_ip" {
 }
 
 variable "worker_groups" {
-  description = "Map of worker node groups with count, min_count, max_count, node_type, volume_size, labels, and taints"
+  description = "Map of worker node groups with count, min_count, max_count, node_type, fallback_node_types, volume_size, labels, and taints"
   type = map(object({
-    count       = optional(number, 1)
-    min_count   = optional(number)
-    max_count   = optional(number)
-    node_type   = optional(string, "cx23")
-    volume_size = optional(number, 0)
-    labels      = optional(map(string), {})
-    taints      = optional(list(string), [])
+    count               = optional(number, 1)
+    min_count           = optional(number)
+    max_count           = optional(number)
+    node_type           = optional(string, "cx23")
+    fallback_node_types = optional(list(string), [])
+    volume_size         = optional(number, 0)
+    labels              = optional(map(string), {})
+    taints              = optional(list(string), [])
   }))
   default = {}
 }
@@ -75,8 +76,32 @@ variable "talos_machine_secrets" {
   sensitive   = true
 }
 
+variable "network_cidr" {
+  description = "Private VPC network CIDR (used to compute the Hetzner VPC router gateway .1 for NAT egress)"
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
 variable "subnetwork_cidr" {
-  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Flannel uses the private interface)"
+  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Cilium/Flannel uses the private interface)"
   type        = string
   default     = "10.0.1.0/24"
+}
+
+variable "enable_public_ipv4" {
+  description = "Whether worker nodes have a public IPv4 interface (false when using NAT gateway)"
+  type        = bool
+  default     = true
+}
+
+variable "enable_hcloud_ccm" {
+  description = "Enable external cloud provider (hcloud-cloud-controller-manager) in Talos worker configuration"
+  type        = bool
+  default     = true
+}
+
+variable "enable_talos_disk_encryption" {
+  description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs)"
+  type        = bool
+  default     = false
 }

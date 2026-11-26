@@ -3,11 +3,12 @@ locals {
 
   node_pools = {
     for group_name, g in var.group_metadata : group_name => {
-      node_type     = g.node_type
-      arch          = startswith(g.node_type, "cax") ? "arm64" : "amd64"
-      max_count     = g.max_count
-      labels        = g.labels
-      taint_objects = g.taint_objects
+      node_type           = g.node_type
+      fallback_node_types = g.fallback_node_types
+      arch                = startswith(g.node_type, "cax") ? "arm64" : "amd64"
+      max_count           = g.max_count
+      labels              = g.labels
+      taint_objects       = g.taint_objects
     }
   }
 
@@ -56,21 +57,27 @@ locals {
           networkID              = tonumber(var.network_id)
           firewallIDs            = [tonumber(var.firewall_id)]
           sshKeyIDs              = [tonumber(var.ssh_key_id)]
-          enablePublicIPv4       = true
+          enablePublicIPv4       = var.enable_public_ipv4
           enablePublicIPv6       = false
-          placementGroupStrategy = "none"
+          placementGroupStrategy = var.placement_group_strategy
           imageSelector = merge(
             {
               family = var.k8s_distro == "talos" ? "talos" : "ubuntu"
             },
             var.k8s_distro == "talos" ? {
-              selector = {
-                os      = "talos"
-                version = var.talos_version
-              }
+              selector = merge(
+                {
+                  os      = "talos"
+                  version = var.talos_version
+                  arch    = p.arch == "arm64" ? "arm" : "x86"
+                },
+                var.talos_schematic_id != "" ? {
+                  schematic = substr(var.talos_schematic_id, 0, 12)
+                } : {}
+              )
             } : {},
             var.k8s_distro != "talos" ? {
-              version = var.os_image
+              version = startswith(var.os_image, "ubuntu-") ? trimprefix(var.os_image, "ubuntu-") : var.os_image
             } : {}
           )
           userDataSecretRef = {
@@ -112,7 +119,7 @@ locals {
                   {
                     key      = "node.kubernetes.io/instance-type"
                     operator = "In"
-                    values   = [p.node_type]
+                    values   = distinct(concat([p.node_type], p.fallback_node_types))
                   }
                 ]
               },
@@ -173,7 +180,7 @@ resource "null_resource" "karpenter" {
           SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
         fi
         REMOTE_KC=$([ "$K8S_DISTRO" = "k3s" ] && echo "/etc/rancher/k3s/k3s.yaml" || echo "/etc/rancher/rke2/rke2.yaml")
-        for i in $(seq 1 30); do
+        for i in $(seq 1 90); do
           if ssh $SSH_OPTS "root@$CP_IP" "test -f $REMOTE_KC" 2>/dev/null; then
             ssh $SSH_OPTS "root@$CP_IP" "cat $REMOTE_KC" | sed "s/127.0.0.1/$LB_IP/g" > "$KC"
             break

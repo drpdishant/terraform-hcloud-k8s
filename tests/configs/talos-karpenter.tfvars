@@ -14,22 +14,27 @@ k8s_data_volume_size       = 10
 talos_version              = "v1.14.5"
 enable_omni                = false
 enable_worker_autoscaler   = true
-worker_autoscaler_provider = "karpenter"
-karpenter_version          = "v3.1.0"
+enable_nat_gateway           = true
+nat_gateway_mode             = "control_plane"
+enable_hcloud_ccm            = true
+enable_talos_disk_encryption = false
+worker_autoscaler_provider   = "karpenter"
+karpenter_version            = "v3.1.0"
 
 worker_groups = {
   general = {
-    count       = 1
-    min_count   = 1
-    max_count   = 3
-    node_type   = "cx23"
+    count               = 0
+    min_count           = 0
+    max_count           = 3
+    node_type           = "cx23"
+    fallback_node_types = ["cpx22", "cx33"]
     volume_size = 10
     labels      = { role = "general", tier = "app" }
     taints      = []
   }
   compute = {
-    count       = 1
-    min_count   = 1
+    count       = 0
+    min_count   = 0
     max_count   = 2
     node_type   = "cx23"
     volume_size = 0

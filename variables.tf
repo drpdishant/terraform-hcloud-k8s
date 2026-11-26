@@ -181,15 +181,16 @@ variable "cluster_token" {
 }
 
 variable "worker_groups" {
-  description = "Map of worker node groups with configurable count, min_count, max_count, node_type, volume_size (GB), Kubernetes labels, and taints"
+  description = "Map of worker node groups with configurable count, min_count, max_count, node_type, fallback_node_types, volume_size (GB), Kubernetes labels, and taints"
   type = map(object({
-    count       = optional(number, 1)
-    min_count   = optional(number)
-    max_count   = optional(number)
-    node_type   = optional(string, "cx23")
-    volume_size = optional(number, 0)
-    labels      = optional(map(string), {})
-    taints      = optional(list(string), [])
+    count               = optional(number, 1)
+    min_count           = optional(number)
+    max_count           = optional(number)
+    node_type           = optional(string, "cx23")
+    fallback_node_types = optional(list(string), [])
+    volume_size         = optional(number, 0)
+    labels              = optional(map(string), {})
+    taints              = optional(list(string), [])
   }))
   default = {}
 }
@@ -226,6 +227,44 @@ variable "cilium_version" {
   description = "Cilium Helm chart version installed on Talos and K3s clusters"
   type        = string
   default     = "1.20.5"
+}
+
+variable "enable_nat_gateway" {
+  description = "Enable NAT gateway egress routing (0.0.0.0/0) so worker nodes can run without public IPv4 addresses"
+  type        = bool
+  default     = false
+}
+
+variable "nat_gateway_mode" {
+  description = "NAT gateway architecture when enable_nat_gateway = true ('dedicated' for a dedicated NAT VM, or 'control_plane' to route worker egress through control plane nodes)"
+  type        = string
+  default     = "dedicated"
+  validation {
+    condition     = contains(["dedicated", "control_plane"], var.nat_gateway_mode)
+    error_message = "nat_gateway_mode must be 'dedicated' or 'control_plane'."
+  }
+}
+
+variable "enable_hcloud_ccm" {
+  description = "Deploy Hetzner Cloud Controller Manager (hcloud-ccm) and CSI Driver (hcloud-csi) on standalone Talos clusters"
+  type        = bool
+  default     = true
+}
+
+variable "enable_talos_disk_encryption" {
+  description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs, not pre-formatted hcloud snapshots)"
+  type        = bool
+  default     = false
+}
+
+variable "karpenter_placement_group_strategy" {
+  description = "Hetzner placement group strategy for Karpenter HCloudNodeClass ('none' or 'spread'; note karpenter-provider-hetzner v3.1.0 has a label bug with 'spread')"
+  type        = string
+  default     = "none"
+  validation {
+    condition     = contains(["spread", "none"], var.karpenter_placement_group_strategy)
+    error_message = "karpenter_placement_group_strategy must be 'spread' or 'none'."
+  }
 }
 
 variable "db_password" {

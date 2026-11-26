@@ -55,7 +55,25 @@ variable "allow_scheduling_on_control_planes" {
 }
 
 variable "subnetwork_cidr" {
-  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Flannel uses the private interface)"
+  description = "Private subnetwork CIDR for Talos nodeIP selection (ensures Cilium/Flannel uses the private interface)"
   type        = string
   default     = "10.0.1.0/24"
+}
+
+variable "enable_hcloud_ccm" {
+  description = "Enable external cloud provider (hcloud-cloud-controller-manager) in Talos machine configuration"
+  type        = bool
+  default     = true
+}
+
+variable "enable_talos_disk_encryption" {
+  description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs)"
+  type        = bool
+  default     = false
+}
+
+variable "enable_cp_nat_gateway" {
+  description = "Enable IPv4 forwarding sysctl on Talos control plane nodes so they can act as NAT gateways"
+  type        = bool
+  default     = false
 }

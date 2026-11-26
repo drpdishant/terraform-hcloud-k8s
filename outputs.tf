@@ -24,8 +24,8 @@ output "datastore_server" {
 }
 
 output "k8s_data_volume" {
-  description = "Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore)"
-  value = local.use_external_datastore ? null : {
+  description = "Persistent Hetzner Cloud Volume details for embedded Kubernetes data persistence (null if using external datastore or Talos)"
+  value = local.use_external_datastore || var.k8s_distro == "talos" ? null : {
     name       = hcloud_volume.k8s_data_vol[0].name
     size       = hcloud_volume.k8s_data_vol[0].size
     mount_path = "/var/lib/rancher"
@@ -103,4 +103,21 @@ output "kubeconfig" {
   description = "Generated Kubernetes kubeconfig (for standalone Talos clusters)"
   value       = var.k8s_distro == "talos" && !var.enable_omni ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : null
   sensitive   = true
+}
+
+output "nat_gateway" {
+  description = "NAT gateway details (null if enable_nat_gateway = false)"
+  value = var.enable_nat_gateway ? (
+    var.nat_gateway_mode == "dedicated" ? {
+      mode       = "dedicated"
+      name       = hcloud_server.nat_gw[0].name
+      public_ip  = hcloud_server.nat_gw[0].ipv4_address
+      private_ip = tolist(hcloud_server.nat_gw[0].network)[0].ip
+      } : {
+      mode       = "control_plane"
+      name       = hcloud_server.k8s_server[0].name
+      public_ip  = hcloud_server.k8s_server[0].ipv4_address
+      private_ip = tolist(hcloud_server.k8s_server[0].network)[0].ip
+    }
+  ) : null
 }

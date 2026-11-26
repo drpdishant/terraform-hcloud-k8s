@@ -40,9 +40,13 @@ module "worker" {
   worker_volume_ids = {
     for k, v in hcloud_volume.worker_vol : k => v.id
   }
-  talos_version         = var.talos_version
-  talos_machine_secrets = var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
-  subnetwork_cidr       = var.subnetwork_cidr
+  talos_version                = var.talos_version
+  talos_machine_secrets        = var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
+  network_cidr                 = var.network_cidr
+  subnetwork_cidr              = var.subnetwork_cidr
+  enable_public_ipv4           = !var.enable_nat_gateway
+  enable_hcloud_ccm            = var.enable_hcloud_ccm
+  enable_talos_disk_encryption = var.enable_talos_disk_encryption
 }
 
 # Worker Node Server Instances
@@ -61,7 +65,7 @@ resource "hcloud_server" "k8s_worker" {
   }
 
   public_net {
-    ipv4_enabled = true
+    ipv4_enabled = !var.enable_nat_gateway
     ipv6_enabled = false
   }
 
@@ -73,7 +77,9 @@ resource "hcloud_server" "k8s_worker" {
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
-    hcloud_server.k8s_server
+    hcloud_network_route.nat_egress,
+    hcloud_server.k8s_server,
+    null_resource.control_plane_nat
   ]
 
   lifecycle {

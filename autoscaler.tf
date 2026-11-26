@@ -293,7 +293,7 @@ $NODE_ARGS_YAML          env:
             - name: HCLOUD_SSH_KEY
               value: "$HCLOUD_SSH_KEY_ID"
             - name: HCLOUD_PUBLIC_IPV4
-              value: "true"
+              value: "${var.enable_nat_gateway ? "false" : "true"}"
             - name: HCLOUD_PUBLIC_IPV6
               value: "false"
           volumeMounts:
@@ -337,6 +337,7 @@ YAML
     hcloud_server.k8s_worker,
     talos_cluster_kubeconfig.this,
     null_resource.cilium,
+    null_resource.control_plane_nat,
   ]
 }
 
@@ -344,27 +345,31 @@ module "karpenter_worker" {
   count  = local.enable_karpenter ? 1 : 0
   source = "./modules/karpenter-worker"
 
-  cluster_name      = local.cluster_prefix
-  hcloud_token      = var.hcloud_token
-  k8s_distro        = var.k8s_distro
-  talos_version     = var.talos_version
-  os_image          = var.os_image
-  location          = var.location
-  network_id        = tostring(hcloud_network.k8s_net.id)
-  firewall_id       = tostring(hcloud_firewall.k8s_fw.id)
-  ssh_key_id        = tostring(hcloud_ssh_key.main.id)
-  karpenter_version = var.karpenter_version
-  cp_ip             = hcloud_server.k8s_server[0].ipv4_address
-  lb_ip             = hcloud_load_balancer.k8s_lb.ipv4
-  kubeconfig_raw    = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
-  ssh_private_key   = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
-  group_metadata    = module.worker.group_metadata
-  group_user_data   = module.worker.group_user_data
+  cluster_name             = local.cluster_prefix
+  hcloud_token             = var.hcloud_token
+  k8s_distro               = var.k8s_distro
+  talos_version            = var.talos_version
+  talos_schematic_id       = var.talos_image == "" ? var.talos_schematic_id : ""
+  placement_group_strategy = var.karpenter_placement_group_strategy
+  os_image                 = var.os_image
+  location                 = var.location
+  network_id               = tostring(hcloud_network.k8s_net.id)
+  firewall_id              = tostring(hcloud_firewall.k8s_fw.id)
+  ssh_key_id               = tostring(hcloud_ssh_key.main.id)
+  karpenter_version        = var.karpenter_version
+  enable_public_ipv4       = !var.enable_nat_gateway
+  cp_ip                    = hcloud_server.k8s_server[0].ipv4_address
+  lb_ip                    = hcloud_load_balancer.k8s_lb.ipv4
+  kubeconfig_raw           = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
+  ssh_private_key          = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+  group_metadata           = module.worker.group_metadata
+  group_user_data          = module.worker.group_user_data
 
   depends_on = [
     hcloud_server.k8s_server,
     hcloud_server.k8s_worker,
     talos_cluster_kubeconfig.this,
     null_resource.cilium,
+    null_resource.control_plane_nat,
   ]
 }

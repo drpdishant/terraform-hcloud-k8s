@@ -20,6 +20,18 @@ variable "talos_version" {
   default     = "v1.14.5"
 }
 
+variable "talos_schematic_id" {
+  description = "Talos Image Factory schematic ID prefix matcher for HCloudNodeClass imageSelector (empty when using custom talos_image)"
+  type        = string
+  default     = ""
+}
+
+variable "placement_group_strategy" {
+  description = "Hetzner placement group strategy for HCloudNodeClass ('none' or 'spread')"
+  type        = string
+  default     = "none"
+}
+
 variable "os_image" {
   description = "Base OS image name for Ubuntu-based distros (k3s/rke2)"
   type        = string
@@ -52,6 +64,12 @@ variable "karpenter_version" {
   default     = "v3.1.0"
 }
 
+variable "enable_public_ipv4" {
+  description = "Assign public IPv4 addresses to Karpenter-provisioned worker servers (set false when using a NAT gateway)"
+  type        = bool
+  default     = true
+}
+
 variable "cp_ip" {
   description = "Public IP of the first control plane node (for K3s/RKE2 kubeconfig fetch)"
   type        = string
@@ -79,11 +97,12 @@ variable "ssh_private_key" {
 variable "group_metadata" {
   description = "Per-group worker metadata from module.worker.group_metadata"
   type = map(object({
-    node_type = string
-    min_count = number
-    max_count = number
-    labels    = map(string)
-    taints    = list(string)
+    node_type           = string
+    fallback_node_types = optional(list(string), [])
+    min_count           = number
+    max_count           = number
+    labels              = map(string)
+    taints              = list(string)
     taint_objects = list(object({
       key    = string
       value  = string

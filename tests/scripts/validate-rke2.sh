@@ -15,6 +15,8 @@ LB_IP=$(get_tf_output "k8s_load_balancer_ip")
 CP_SERVERS_JSON=$(get_tf_output_json "control_plane_servers")
 DS_SERVER_JSON=$(get_tf_output_json "datastore_server")
 SERVER_COUNT=$(echo "$CP_SERVERS_JSON" | jq 'length')
+WORKER_COUNT=$(get_tf_output_json "worker_servers" | jq 'length // 0')
+EXPECTED_NODES=$((SERVER_COUNT + WORKER_COUNT))
 
 if [ -z "$LB_IP" ] || [ "$SERVER_COUNT" -eq 0 ]; then
   log_error "Failed to retrieve Load Balancer IP or control plane servers from Terraform output."
@@ -31,6 +33,7 @@ fi
 log_info "Hetzner Load Balancer IP: ${LB_IP}"
 log_info "Primary Control Plane IP: ${PRIMARY_CP_IP}"
 log_info "Total Control Plane Nodes: ${SERVER_COUNT}"
+log_info "Total Worker Nodes: ${WORKER_COUNT}"
 log_info "External Datastore Enabled: ${USE_EXTERNAL_DB}"
 
 # Production HA Quorum Check
@@ -92,8 +95,15 @@ fi
 log_step "Step 7: Executing Kubernetes Cluster Health Validation"
 "${SCRIPT_DIR}/validate-cluster.sh" \
   --kubeconfig "$RKE2_KUBECONFIG" \
-  --expected-nodes "$SERVER_COUNT" \
+  --expected-nodes "$EXPECTED_NODES" \
   --distro "rke2" \
   --timeout 450
+
+if KUBECONFIG="$RKE2_KUBECONFIG" kubectl -n kube-system get deployment karpenter-provider-hetzner >/dev/null 2>&1; then
+  log_step "Step 8: Verifying Karpenter Hetzner Provider Deployment"
+  KUBECONFIG="$RKE2_KUBECONFIG" kubectl -n kube-system rollout status deployment/karpenter-provider-hetzner --timeout=120s
+  KUBECONFIG="$RKE2_KUBECONFIG" kubectl get hcloudnodeclasses,nodepools
+  log_success "Karpenter Hetzner Provider deployment is healthy"
+fi
 
 log_success "RKE2 High Availability cluster validation completed successfully!"

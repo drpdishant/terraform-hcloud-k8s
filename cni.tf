@@ -3,21 +3,27 @@ resource "null_resource" "cilium" {
   count = (var.k8s_distro == "talos" && !var.enable_omni) || var.k8s_distro == "k3s" ? 1 : 0
 
   triggers = {
-    cni_tf_sha     = filesha256("${path.module}/cni.tf")
-    cilium_version = var.cilium_version
-    server_id      = hcloud_server.k8s_server[0].id
-    k8s_distro     = var.k8s_distro
+    cni_tf_sha        = filesha256("${path.module}/cni.tf")
+    cilium_version    = var.cilium_version
+    server_id         = hcloud_server.k8s_server[0].id
+    k8s_distro        = var.k8s_distro
+    server_count      = var.server_count
+    enable_hcloud_ccm = var.enable_hcloud_ccm
   }
 
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
     environment = {
-      K8S_DISTRO     = var.k8s_distro
-      CP_IP          = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP          = hcloud_load_balancer.k8s_lb.ipv4
-      CILIUM_VERSION = var.cilium_version
-      KUBECONFIG_RAW = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
-      SSH_PRIV_KEY   = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+      K8S_DISTRO        = var.k8s_distro
+      CP_IP             = hcloud_server.k8s_server[0].ipv4_address
+      LB_IP             = hcloud_load_balancer.k8s_lb.ipv4
+      CILIUM_VERSION    = var.cilium_version
+      OPERATOR_REPLICAS = var.server_count >= 2 ? "2" : "1"
+      ENABLE_HCLOUD_CCM = var.enable_hcloud_ccm ? "true" : "false"
+      HCLOUD_TOKEN_VAL  = var.hcloud_token
+      HCLOUD_NETWORK_ID = tostring(hcloud_network.k8s_net.id)
+      KUBECONFIG_RAW    = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
+      SSH_PRIV_KEY      = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
     }
     command = <<-EOT
       set -euo pipefail
@@ -54,6 +60,7 @@ resource "null_resource" "cilium" {
       EXTRA_ARGS=()
       if [ "$K8S_DISTRO" = "talos" ]; then
         EXTRA_ARGS+=(
+          --set "kubeProxyReplacement=true"
           --set "cgroup.autoMount.enabled=false"
           --set "cgroup.hostRoot=/sys/fs/cgroup"
           --set "securityContext.capabilities.ciliumAgent={CHOWN,KILL,NET_ADMIN,NET_RAW,IPC_LOCK,SYS_ADMIN,SYS_RESOURCE,DAC_OVERRIDE,FOWNER,SETGID,SETUID}"
@@ -67,9 +74,31 @@ resource "null_resource" "cilium" {
         --version "$CILIUM_VERSION" \
         --namespace kube-system \
         --set "ipam.mode=kubernetes" \
-        --set "operator.replicas=1" \
+        --set "operator.replicas=$OPERATOR_REPLICAS" \
         "$${EXTRA_ARGS[@]}" \
         --wait --timeout 300s
+
+      if [ "$K8S_DISTRO" = "talos" ] && [ "$ENABLE_HCLOUD_CCM" = "true" ]; then
+        kubectl -n kube-system create secret generic hcloud \
+          --from-literal="token=$HCLOUD_TOKEN_VAL" \
+          --from-literal="network=$HCLOUD_NETWORK_ID" \
+          --dry-run=client -o yaml | kubectl apply -f -
+
+        helm repo add hcloud https://charts.hetzner.cloud --force-update >/dev/null
+
+        helm upgrade --install hcloud-cloud-controller-manager hcloud/hcloud-cloud-controller-manager \
+          --namespace kube-system \
+          --set "networking.enabled=true" \
+          --set-string "env.HCLOUD_NETWORK_ROUTES_ENABLED.value=false" \
+          --wait --timeout 180s
+
+        helm upgrade --install hcloud-csi hcloud/hcloud-csi \
+          --namespace kube-system \
+          --set "controller.tolerations[0].key=node-role.kubernetes.io/control-plane" \
+          --set "controller.tolerations[0].operator=Exists" \
+          --set "controller.tolerations[0].effect=NoSchedule" \
+          --wait --timeout 180s
+      fi
     EOT
   }
 
