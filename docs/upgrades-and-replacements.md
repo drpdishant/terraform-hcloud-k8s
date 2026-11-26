@@ -16,7 +16,7 @@ This document details the lifecycle behavior, ordering rules, and etcd quorum pr
 
 ## Sequential Zero-Downtime Rolling Updates (`create_before_destroy = true`)
 
-For 3+ node HA control plane clusters (`server_count >= 3`), Terraform uses the `create_before_destroy = true` lifecycle rule inside [`main.tf`](file:///home/dishantpandya/Projects/lab-infra/main.tf):
+For 3+ node HA control plane clusters (`server_count >= 3`), Terraform uses the `create_before_destroy = true` lifecycle rule inside [`main.tf`](../main.tf):
 
 ```hcl
 resource "hcloud_server" "k8s_server" {

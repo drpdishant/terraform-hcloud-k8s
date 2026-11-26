@@ -1,0 +1,81 @@
+# Worker Groups & Autoscaling Guide
+
+This guide describes how heterogeneous worker node pools are configured via [`modules/worker/`](../modules/worker/), provisioned in [`workers.tf`](../workers.tf), and autoscaled via [`autoscaler.tf`](../autoscaler.tf) and [`modules/karpenter-worker/`](../modules/karpenter-worker/).
+
+---
+
+## 1. Worker Group Configuration (`worker_groups`)
+
+Each entry in `worker_groups` defines a pool of worker nodes with its own server type, storage volume, Kubernetes labels, taints, and scaling bounds:
+
+```hcl
+worker_groups = {
+  general = {
+    count       = 1
+    min_count   = 1
+    max_count   = 3
+    node_type   = "cx23"
+    volume_size = 10
+    labels      = { role = "general", tier = "app" }
+    taints      = []
+  }
+  compute = {
+    count       = 1
+    min_count   = 1
+    max_count   = 2
+    node_type   = "cpx31"
+    volume_size = 0
+    labels      = { role = "compute" }
+    taints      = ["dedicated=compute:NoExecute"]
+  }
+}
+```
+
+- **Terraform-Managed Workers** ([`workers.tf`](../workers.tf)): Creates `count` `hcloud_server.k8s_worker` instances per group, optional `hcloud_volume.worker_vol` disks when `volume_size > 0`, and tags servers with `hcloud/node-group = <group>` and `managed-by = "terraform"`.
+- **Distro Templates** ([`modules/worker/`](../modules/worker/)): Renders `cloud-init` (`k3s` / `rke2`) or `talos_machine_configuration` (`talos`) per group, applying `labels` and `taints`.
+
+---
+
+## 2. Autoscaling Architecture
+
+```mermaid
+---
+config:
+  layout: elk
+  theme: dark
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
+flowchart TD
+    Pending["Pending Pods (Insufficient CPU/Mem)"] --> ControlPlane["Control Plane Nodes"]
+    ControlPlane --> CA["cluster-autoscaler (Hetzner Provider)"]
+    ControlPlane --> Karpenter["karpenter-provider-hetzner (HCloudNodeClass + NodePool)"]
+    CA -->|"HCLOUD_CLUSTER_CONFIG_FILE"| HetznerAPI["Hetzner Cloud API"]
+    Karpenter -->|"NodeClaim + userDataSecretRef"| HetznerAPI
+    HetznerAPI -->|"New cx23/cpx31 Nodes (10.0.1.X)"| Cluster["Kubernetes Cluster"]
+```
+
+---
+
+## 3. Autoscaler Modes
+
+### Option A: Kubernetes Cluster Autoscaler (`worker_autoscaler_provider = "cluster-autoscaler"`)
+- Deployed by [`autoscaler.tf`](../autoscaler.tf) (`registry.k8s.io/autoscaling/cluster-autoscaler:v1.36.2`) on control plane nodes with `hostNetwork: true` and `dnsPolicy: Default`.
+- Uses `HCLOUD_CLUSTER_CONFIG_FILE` containing per-group `cloudInit`, `labels`, `taints`, `imagesForArch`, and `subnetIPRange`.
+- Scales each group between `min_count` and `max_count`.
+
+### Option B: Karpenter Hetzner Provider (`worker_autoscaler_provider = "karpenter"`)
+- Deployed by [`modules/karpenter-worker/`](../modules/karpenter-worker/) via Helm (`oci://ghcr.io/stubbi/charts/karpenter-provider-hetzner`, default `v3.1.0`).
+- Creates a `karpenter-userdata-<group>` Secret, an `HCloudNodeClass` (`karpenter.hetzner.cloud/v1` with `enablePublicIPv6: false` and `placementGroupStrategy: "none"`), and a `NodePool` (`karpenter.sh/v1`) per worker group.
+- Example test config: [`tests/configs/talos-karpenter.tfvars`](../tests/configs/talos-karpenter.tfvars).
+
+---
+
+## 4. Cleanup on Destroy
+
+Both [`autoscaler.tf`](../autoscaler.tf) and [`modules/karpenter-worker/main.tf`](../modules/karpenter-worker/main.tf) run a `when = destroy` `local-exec` provisioner that deletes autoscaler-created Hetzner servers (`!managed-by`) attached to the cluster network before Terraform destroys `hcloud_network.k8s_net`.

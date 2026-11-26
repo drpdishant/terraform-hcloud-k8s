@@ -8,25 +8,32 @@ This document provides complete instructions for deploying and managing **Talos 
 
 Talos Linux is an immutable, ephemeral, and secure Linux distribution designed specifically for Kubernetes. It has no SSH, bash, or traditional Linux utilities; management is performed via the `talosctl` API (port `50000`) and `kubectl` (port `6443`).
 
+When `enable_omni = false` (standalone mode), this module automatically:
+1. Builds and uploads a Hetzner Cloud Talos snapshot from Talos Image Factory using **`hcloud-talos/imager`** (`talos_schematic_id` + `talos_version`, default `v1.14.5`) unless `talos_image` is explicitly provided.
+2. Generates PKI secrets and full `v1alpha1` + `KubeNodeConfig` machine configurations via **`siderolabs/talos`** (`talos_machine_secrets`, `data.talos_machine_configuration`), pinning `nodeIP.validSubnets` to `var.subnetwork_cidr` (`10.0.1.0/24`) so Flannel routes over `eth1`.
+3. Bootstraps the cluster via [`talos.tf`](../talos.tf) (`talos_machine_bootstrap`, `talos_cluster_kubeconfig`, `data.talos_client_configuration`) and exports sensitive `talosconfig` and `kubeconfig` outputs.
+
 ### Enabling Talos in `terraform.tfvars`:
 ```hcl
 k8s_distro   = "talos"
 server_count = 3
+talos_version = "v1.14.5"
 ```
 
 ### Accessing the Cluster:
 
-1. **Configure `talosctl`**:
+1. **Export `talosconfig` and `kubeconfig`**:
    ```bash
-   eval $(terraform output -raw talosconfig_command)
-   talosctl containers
+   terraform output -raw talosconfig > ~/.talos/config-hetzner && chmod 600 ~/.talos/config-hetzner
+   terraform output -raw kubeconfig > ~/.kube/config-talos-hetzner && chmod 600 ~/.kube/config-talos-hetzner
+   export TALOSCONFIG=~/.talos/config-hetzner
+   export KUBECONFIG=~/.kube/config-talos-hetzner
    ```
 
-2. **Obtain Kubeconfig**:
+2. **Verify Cluster & Nodes**:
    ```bash
-   eval $(terraform output -raw kubeconfig_command)
-   export KUBECONFIG=~/.kube/config-talos-hetzner
-   kubectl get nodes
+   talosctl --nodes <CP_PUBLIC_IP> --endpoints <CP_PUBLIC_IP> version
+   kubectl get nodes -o wide --show-labels
    ```
 
 ---
