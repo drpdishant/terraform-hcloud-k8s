@@ -311,7 +311,7 @@ flowchart TD
     Client -->|"HTTPS :6443 / :50000"| LB
     LB -->|"Private IP :6443 / :50000"| CP
     CP -->|"Hetzner Cloud API"| AUTO
-    WK1 ---|"Flannel VXLAN (eth1)"| CP
-    WK2 ---|"Flannel VXLAN (eth1)"| CP
-    AUTO ---|"Flannel VXLAN (eth1)"| CP
+    WK1 ---|"Cilium eBPF (eth1)"| CP
+    WK2 ---|"Cilium eBPF (eth1)"| CP
+    AUTO ---|"Cilium eBPF (eth1)"| CP
 ```

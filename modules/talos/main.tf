@@ -59,6 +59,11 @@ data "talos_machine_configuration" "controlplane" {
 }
 
 locals {
+  controlplane_config = var.enable_omni ? "" : join("\n---\n", [
+    for doc in split("\n---\n", data.talos_machine_configuration.controlplane[0].machine_configuration) :
+    doc if !strcontains(doc, "kind: KubeFlannelCNIConfig")
+  ])
+
   user_data = [
     for i in range(var.server_count) : var.enable_omni ? templatefile("${path.module}/templates/cloud-init-talos-server.yaml.tftpl", {
       cluster_name     = var.cluster_name
@@ -67,6 +72,6 @@ locals {
       enable_omni      = var.enable_omni
       omni_ip          = var.omni_ip
       node_index       = i
-    }) : data.talos_machine_configuration.controlplane[0].machine_configuration
+    }) : local.controlplane_config
   ]
 }

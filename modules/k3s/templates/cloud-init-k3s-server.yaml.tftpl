@@ -63,7 +63,8 @@ write_files:
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
 %{ endif ~}
       token: "${cluster_token}"
-      flannel-backend: "${flannel_backend}"
+      flannel-backend: "none"
+      disable-network-policy: true
       write-kubeconfig-mode: "0644"
   - path: /etc/profile.d/k8s.sh
     permissions: '0755'

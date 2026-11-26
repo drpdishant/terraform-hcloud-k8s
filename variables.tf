@@ -222,6 +222,12 @@ variable "karpenter_version" {
   default     = "v3.1.0"
 }
 
+variable "cilium_version" {
+  description = "Cilium Helm chart version installed on Talos and K3s clusters"
+  type        = string
+  default     = "1.20.5"
+}
+
 variable "db_password" {
   description = "Custom password for PostgreSQL database. If empty, a random password is generated."
   type        = string

@@ -14,7 +14,7 @@ Production-ready Terraform module to deploy High Availability (HA) Kubernetes co
 - **Production HA & Quorum Enforcement**: Automatically enforces `server_count >= 3` for RKE2 HA etcd production deployment.
 - **Zero-Downtime Rolling Updates**: Configured with `create_before_destroy = true` for sequential, non-disruptive node replacements without losing etcd quorum.
 - **State Persistence**: Embedded etcd/SQLite datastores backed by dedicated persistent Hetzner Cloud Volumes, or offloaded to an external PostgreSQL datastore server.
-- **Automated Networking & Load Balancing**: Hetzner Load Balancer auto-detects private node IPs (`10.0.1.X`) and configures private-network CNI routing (`eth1` / `enp7s0`) and `tls-san` for `kubectl` and API access.
+- **Automated Networking, Cilium CNI & Load Balancing**: Hetzner Load Balancer auto-detects private node IPs (`10.0.1.X`), configures private-network routing (`eth1` / `enp7s0`) and `tls-san`, and deploys **Cilium** (`cilium/cilium` via Helm on Talos/K3s, `rke2-cilium` on RKE2).
 
 ---
 
@@ -78,6 +78,60 @@ TF_VAR_hcloud_token="<TOKEN>" ./tests/scripts/run-test.sh --distro talos --apply
 TF_VAR_hcloud_token="<TOKEN>" ./tests/scripts/run-test.sh --distro talos --config tests/configs/talos-karpenter.tfvars --apply
 ```
 
+### 4. Setup `kubeconfig` (Per Distribution)
+
+Once `terraform apply` completes:
+
+#### Talos Linux (Standalone, `enable_omni = false`)
+```bash
+mkdir -p ~/.kube ~/.talos
+terraform output -raw kubeconfig > ~/.kube/config-talos-hetzner && chmod 600 ~/.kube/config-talos-hetzner
+terraform output -raw talosconfig > ~/.talos/config-hetzner && chmod 600 ~/.talos/config-hetzner
+
+export KUBECONFIG=~/.kube/config-talos-hetzner
+export TALOSCONFIG=~/.talos/config-hetzner
+kubectl get nodes -o wide
+```
+
+#### Talos Linux + Sidero Omni (`enable_omni = true`)
+```bash
+# Get Omni URL and admin credentials, then download kubeconfig from the Omni UI or omnictl
+terraform output -json omni_server
+omnictl kubeconfig ~/.kube/config-talos-omni
+export KUBECONFIG=~/.kube/config-talos-omni
+kubectl get nodes -o wide
+```
+
+#### K3s (`k8s_distro = "k3s"`)
+```bash
+mkdir -p ~/.kube
+# If ssh_public_key was left empty, export the generated SSH private key:
+terraform output -raw ssh_private_key > ~/.ssh/hcloud_k3s && chmod 600 ~/.ssh/hcloud_k3s
+
+CP1_IP=$(terraform output -json control_plane_servers | jq -r '.[0].public_ip')
+LB_IP=$(terraform output -raw k8s_load_balancer_ip)
+ssh -i ~/.ssh/hcloud_k3s root@"$CP1_IP" 'cat /etc/rancher/k3s/k3s.yaml' | sed "s/127.0.0.1/$LB_IP/g" > ~/.kube/config-k3s-hetzner
+chmod 600 ~/.kube/config-k3s-hetzner
+
+export KUBECONFIG=~/.kube/config-k3s-hetzner
+kubectl get nodes -o wide
+```
+
+#### RKE2 (`k8s_distro = "rke2"`)
+```bash
+mkdir -p ~/.kube
+# If ssh_public_key was left empty, export the generated SSH private key:
+terraform output -raw ssh_private_key > ~/.ssh/hcloud_rke2 && chmod 600 ~/.ssh/hcloud_rke2
+
+CP1_IP=$(terraform output -json control_plane_servers | jq -r '.[0].public_ip')
+LB_IP=$(terraform output -raw k8s_load_balancer_ip)
+ssh -i ~/.ssh/hcloud_rke2 root@"$CP1_IP" 'cat /etc/rancher/rke2/rke2.yaml' | sed "s/127.0.0.1/$LB_IP/g" > ~/.kube/config-rke2-hetzner
+chmod 600 ~/.kube/config-rke2-hetzner
+
+export KUBECONFIG=~/.kube/config-rke2-hetzner
+kubectl get nodes -o wide
+```
+
 ---
 
 ## Documentation Directory (`docs/`)
@@ -132,6 +186,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_cilium_version"></a> [cilium\_version](#input\_cilium\_version) | Cilium Helm chart version installed on Talos and K3s clusters | `string` | `"1.20.5"` | no |
 | <a name="input_cluster_autoscaler_version"></a> [cluster\_autoscaler\_version](#input\_cluster\_autoscaler\_version) | Container image tag for registry.k8s.io/autoscaling/cluster-autoscaler | `string` | `"v1.36.2"` | no |
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | Name prefix for all resources created in Hetzner Cloud | `string` | `"k8s-ha"` | no |
 | <a name="input_cluster_token"></a> [cluster\_token](#input\_cluster\_token) | Custom secret token used for Kubernetes node joining. If empty, a random token is generated. | `string` | `""` | no |

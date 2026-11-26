@@ -1,0 +1,81 @@
+# Install Cilium CNI via Helm for Talos (standalone) and K3s (RKE2 uses built-in rke2-cilium)
+resource "null_resource" "cilium" {
+  count = (var.k8s_distro == "talos" && !var.enable_omni) || var.k8s_distro == "k3s" ? 1 : 0
+
+  triggers = {
+    cni_tf_sha     = filesha256("${path.module}/cni.tf")
+    cilium_version = var.cilium_version
+    server_id      = hcloud_server.k8s_server[0].id
+    k8s_distro     = var.k8s_distro
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      K8S_DISTRO     = var.k8s_distro
+      CP_IP          = hcloud_server.k8s_server[0].ipv4_address
+      LB_IP          = hcloud_load_balancer.k8s_lb.ipv4
+      CILIUM_VERSION = var.cilium_version
+      KUBECONFIG_RAW = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
+      SSH_PRIV_KEY   = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+
+      KC="$TMP_DIR/kubeconfig"
+      if [ "$K8S_DISTRO" = "talos" ]; then
+        printf '%s\n' "$KUBECONFIG_RAW" > "$KC"
+      else
+        SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+        if [ -n "$SSH_PRIV_KEY" ]; then
+          printf '%s\n' "$SSH_PRIV_KEY" > "$TMP_DIR/id_key"
+          chmod 600 "$TMP_DIR/id_key"
+          SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
+        fi
+        for i in $(seq 1 30); do
+          if ssh $SSH_OPTS "root@$CP_IP" "test -f /etc/rancher/k3s/k3s.yaml" 2>/dev/null; then
+            ssh $SSH_OPTS "root@$CP_IP" "cat /etc/rancher/k3s/k3s.yaml" | sed "s/127.0.0.1/$LB_IP/g" > "$KC"
+            break
+          fi
+          sleep 5
+        done
+      fi
+      chmod 600 "$KC"
+
+      export KUBECONFIG="$KC"
+      until kubectl get nodes >/dev/null 2>&1; do
+        sleep 3
+      done
+
+      helm repo add cilium https://helm.cilium.io/ --force-update >/dev/null
+
+      EXTRA_ARGS=()
+      if [ "$K8S_DISTRO" = "talos" ]; then
+        EXTRA_ARGS+=(
+          --set "cgroup.autoMount.enabled=false"
+          --set "cgroup.hostRoot=/sys/fs/cgroup"
+          --set "securityContext.capabilities.ciliumAgent={CHOWN,KILL,NET_ADMIN,NET_RAW,IPC_LOCK,SYS_ADMIN,SYS_RESOURCE,DAC_OVERRIDE,FOWNER,SETGID,SETUID}"
+          --set "securityContext.capabilities.cleanCiliumState={NET_ADMIN,SYS_ADMIN,SYS_RESOURCE}"
+          --set "k8sServiceHost=127.0.0.1"
+          --set "k8sServicePort=7445"
+        )
+      fi
+
+      helm upgrade --install cilium cilium/cilium \
+        --version "$CILIUM_VERSION" \
+        --namespace kube-system \
+        --set "ipam.mode=kubernetes" \
+        --set "operator.replicas=1" \
+        "$${EXTRA_ARGS[@]}" \
+        --wait --timeout 300s
+    EOT
+  }
+
+  depends_on = [
+    hcloud_server.k8s_server,
+    hcloud_server.k8s_worker,
+    talos_cluster_kubeconfig.this,
+  ]
+}

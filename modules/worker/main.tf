@@ -112,7 +112,10 @@ locals {
             omni_ip          = var.omni_ip
             labels           = g.labels
             taints           = g.talos_taints
-          }) : data.talos_machine_configuration.worker[group_name].machine_configuration
+            }) : join("\n---\n", [
+            for doc in split("\n---\n", data.talos_machine_configuration.worker[group_name].machine_configuration) :
+            doc if !strcontains(doc, "kind: KubeFlannelCNIConfig")
+          ])
         )
       )
     )

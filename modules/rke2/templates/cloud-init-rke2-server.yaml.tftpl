@@ -63,7 +63,7 @@ write_files:
       datastore-endpoint: "postgres://${db_user}:${db_password}@${db_ip}:5432/${db_name}"
 %{ endif ~}
       token: "${cluster_token}"
-      cni: "${flannel_backend == "none" ? "none" : "flannel"}"
+      cni: "${flannel_backend == "none" ? "none" : "cilium"}"
       write-kubeconfig-mode: "0644"
   - path: /etc/profile.d/k8s.sh
     permissions: '0755'
@@ -125,20 +125,17 @@ runcmd:
 
     if [ -n "$PRIV_IF" ] && [ "${flannel_backend}" != "none" ]; then
       mkdir -p /var/lib/rancher/rke2/server/manifests
-      cat > /var/lib/rancher/rke2/server/manifests/rke2-flannel-config.yaml <<FLANNELEOF
+      cat > /var/lib/rancher/rke2/server/manifests/rke2-cilium-config.yaml <<CILIUMEOF
     apiVersion: helm.cattle.io/v1
     kind: HelmChartConfig
     metadata:
-      name: rke2-flannel
+      name: rke2-cilium
       namespace: kube-system
     spec:
       valuesContent: |-
-        flannel:
-          args:
-            - "--ip-masq"
-            - "--kube-subnet-mgr"
-            - "--iface=$${PRIV_IF}"
-    FLANNELEOF
+        operator:
+          replicas: 1
+    CILIUMEOF
     fi
 
     echo "tls-san:" >> /etc/rancher/rke2/config.yaml

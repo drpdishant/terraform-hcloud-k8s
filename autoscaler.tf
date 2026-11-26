@@ -336,6 +336,7 @@ YAML
     hcloud_server.k8s_server,
     hcloud_server.k8s_worker,
     talos_cluster_kubeconfig.this,
+    null_resource.cilium,
   ]
 }
 
@@ -364,5 +365,6 @@ module "karpenter_worker" {
     hcloud_server.k8s_server,
     hcloud_server.k8s_worker,
     talos_cluster_kubeconfig.this,
+    null_resource.cilium,
   ]
 }
