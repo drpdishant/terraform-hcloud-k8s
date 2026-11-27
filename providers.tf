@@ -35,6 +35,10 @@ terraform {
       source  = "siderolabs/talos"
       version = "~> 0.12"
     }
+    hetznerrobot = {
+      source  = "kirchdev/hetznerrobot"
+      version = "~> 0.1"
+    }
   }
 }
 
@@ -44,4 +48,9 @@ provider "hcloud" {
 
 provider "imager" {
   token = var.hcloud_token
+}
+
+provider "hetznerrobot" {
+  username = var.enable_robot_workers ? (var.robot_username != "" ? var.robot_username : null) : "unused"
+  password = var.enable_robot_workers ? (var.robot_password != "" ? var.robot_password : null) : "unused"
 }

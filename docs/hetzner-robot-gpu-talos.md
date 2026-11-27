@@ -60,6 +60,33 @@ flowchart TD
 
 ---
 
+## Automated Onboarding via Terraform (`modules/robot-worker/`)
+
+Steps 1–4 below can be automated end-to-end using the optional [`modules/robot-worker/`](../modules/robot-worker/) submodule (powered by `kirchdev/hetznerrobot`):
+
+```hcl
+enable_robot_workers       = true
+robot_vswitch_vlan         = 4000
+robot_vswitch_subnet_cidr  = "10.0.2.0/24"
+robot_talos_schematic_id   = "<TALOS_NVIDIA_SCHEMATIC_ID>" # Factory schematic with nonfree-kmod-nvidia + nvidia-container-toolkit
+
+robot_servers = {
+  gpu-1 = {
+    server_number = 123456
+    public_ip     = "203.0.113.10"
+    private_ip    = "10.0.2.10/24"
+    interface     = "eth0"
+    target_disk   = "/dev/nvme0n1"
+    labels        = { workload = "llm", accelerator = "nvidia" }
+    taints        = ["nvidia.com/gpu=present:NoSchedule"]
+  }
+}
+```
+
+Set Robot Webservice credentials via `HETZNER_ROBOT_USER` / `HETZNER_ROBOT_PASSWORD` (or `robot_username` / `robot_password` tfvars). When `enable_robot_workers = true`, Terraform automatically creates the vSwitch + Cloud network bridge, boots each Robot server into Rescue System, flashes `metal-amd64.raw.zst`, and applies the Talos worker configuration via `talos_machine_configuration_apply`.
+
+---
+
 ## Step 1: Connect Hetzner Robot to Hetzner Cloud via vSwitch
 
 1. In the **Hetzner Robot Console**, create a **vSwitch** (note its `vSwitch ID` and `VLAN ID`, e.g., `4000`) and assign your Robot GPU server(s) to it.

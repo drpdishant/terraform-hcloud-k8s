@@ -83,7 +83,7 @@ resource "hcloud_server" "k8s_worker" {
   ]
 
   lifecycle {
-    ignore_changes = [network]
+    ignore_changes = [network, image, user_data]
   }
 }
 

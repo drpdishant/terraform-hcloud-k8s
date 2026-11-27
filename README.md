@@ -155,6 +155,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5.0 |
 | <a name="requirement_hcloud"></a> [hcloud](#requirement\_hcloud) | ~> 1.45 |
+| <a name="requirement_hetznerrobot"></a> [hetznerrobot](#requirement\_hetznerrobot) | ~> 0.1 |
 | <a name="requirement_imager"></a> [imager](#requirement\_imager) | ~> 1.0 |
 | <a name="requirement_null"></a> [null](#requirement\_null) | ~> 3.2 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.5 |
@@ -166,6 +167,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_hcloud"></a> [hcloud](#provider\_hcloud) | 1.70.2 |
+| <a name="provider_hetznerrobot"></a> [hetznerrobot](#provider\_hetznerrobot) | 0.1.1 |
 | <a name="provider_imager"></a> [imager](#provider\_imager) | 1.0.26 |
 | <a name="provider_null"></a> [null](#provider\_null) | 3.3.2 |
 | <a name="provider_random"></a> [random](#provider\_random) | 3.9.1 |
@@ -180,6 +182,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="module_karpenter_worker"></a> [karpenter\_worker](#module\_karpenter\_worker) | ./modules/karpenter-worker | n/a |
 | <a name="module_omni"></a> [omni](#module\_omni) | ./modules/omni | n/a |
 | <a name="module_rke2"></a> [rke2](#module\_rke2) | ./modules/rke2 | n/a |
+| <a name="module_robot_worker"></a> [robot\_worker](#module\_robot\_worker) | ./modules/robot-worker | n/a |
 | <a name="module_talos"></a> [talos](#module\_talos) | ./modules/talos | n/a |
 | <a name="module_worker"></a> [worker](#module\_worker) | ./modules/worker | n/a |
 
@@ -198,6 +201,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="input_enable_hcloud_ccm"></a> [enable\_hcloud\_ccm](#input\_enable\_hcloud\_ccm) | Deploy Hetzner Cloud Controller Manager (hcloud-ccm) and CSI Driver (hcloud-csi) on standalone Talos clusters | `bool` | `true` | no |
 | <a name="input_enable_nat_gateway"></a> [enable\_nat\_gateway](#input\_enable\_nat\_gateway) | Enable NAT gateway egress routing (0.0.0.0/0) so worker nodes can run without public IPv4 addresses | `bool` | `false` | no |
 | <a name="input_enable_omni"></a> [enable\_omni](#input\_enable\_omni) | Set to true to provision a dedicated Sidero Omni management server instance for Talos cluster management | `bool` | `false` | no |
+| <a name="input_enable_robot_workers"></a> [enable\_robot\_workers](#input\_enable\_robot\_workers) | Enable onboarding Hetzner Robot dedicated servers onto the Talos cluster via vSwitch | `bool` | `false` | no |
 | <a name="input_enable_talos_disk_encryption"></a> [enable\_talos\_disk\_encryption](#input\_enable\_talos\_disk\_encryption) | Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs, not pre-formatted hcloud snapshots) | `bool` | `false` | no |
 | <a name="input_enable_worker_autoscaler"></a> [enable\_worker\_autoscaler](#input\_enable\_worker\_autoscaler) | Deploy worker autoscaling (Cluster Autoscaler or Karpenter) for worker\_groups | `bool` | `false` | no |
 | <a name="input_flannel_backend"></a> [flannel\_backend](#input\_flannel\_backend) | Flannel CNI backend overlay mode (wireguard-native for NAT bypass & encryption, vxlan, or none) | `string` | `"wireguard-native"` | no |
@@ -218,6 +222,13 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="input_omni_server_type"></a> [omni\_server\_type](#input\_omni\_server\_type) | Hetzner Cloud server type for the Sidero Omni management server | `string` | `"cx23"` | no |
 | <a name="input_omni_volume_size"></a> [omni\_volume\_size](#input\_omni\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for Sidero Omni data persistence | `number` | `20` | no |
 | <a name="input_os_image"></a> [os\_image](#input\_os\_image) | Base OS image for Hetzner Cloud instances (e.g., ubuntu-24.04, debian-12, rocky-9, almalinux-9, or a custom image ID) | `string` | `"ubuntu-24.04"` | no |
+| <a name="input_robot_password"></a> [robot\_password](#input\_robot\_password) | Hetzner Robot Webservice password (or set HETZNER\_ROBOT\_PASSWORD) | `string` | `""` | no |
+| <a name="input_robot_servers"></a> [robot\_servers](#input\_robot\_servers) | Map of Hetzner Robot dedicated servers to flash with Talos and join via vSwitch | `map(object(...))` | `{}` | no |
+| <a name="input_robot_talos_schematic_id"></a> [robot\_talos\_schematic\_id](#input\_robot\_talos\_schematic\_id) | Talos Image Factory schematic ID for Robot bare-metal servers (defaults to var.talos\_schematic\_id if empty) | `string` | `""` | no |
+| <a name="input_robot_username"></a> [robot\_username](#input\_robot\_username) | Hetzner Robot Webservice username (or set HETZNER\_ROBOT\_USER) | `string` | `""` | no |
+| <a name="input_robot_vswitch_id"></a> [robot\_vswitch\_id](#input\_robot\_vswitch\_id) | Existing Hetzner Robot vSwitch ID (0 to create a new vSwitch) | `number` | `0` | no |
+| <a name="input_robot_vswitch_subnet_cidr"></a> [robot\_vswitch\_subnet\_cidr](#input\_robot\_vswitch\_subnet\_cidr) | Private subnet CIDR dedicated to the Robot vSwitch inside network\_cidr | `string` | `"10.0.2.0/24"` | no |
+| <a name="input_robot_vswitch_vlan"></a> [robot\_vswitch\_vlan](#input\_robot\_vswitch\_vlan) | VLAN ID for the Robot vSwitch (4000-4091) | `number` | `4000` | no |
 | <a name="input_server_count"></a> [server\_count](#input\_server\_count) | Number of Kubernetes control plane server nodes (K3s: 1+, RKE2: 3+ for HA production etcd) | `number` | `1` | no |
 | <a name="input_server_type"></a> [server\_type](#input\_server\_type) | Server type for Kubernetes control plane nodes (e.g., cx23, cpx21, cx21) | `string` | `"cx23"` | no |
 | <a name="input_ssh_public_key"></a> [ssh\_public\_key](#input\_ssh\_public\_key) | Public SSH key for node access. If left empty, a keypair will be generated dynamically. | `string` | `""` | no |
@@ -243,6 +254,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="output_kubeconfig_command"></a> [kubeconfig\_command](#output\_kubeconfig\_command) | Command to fetch kubeconfig from a control plane node and configure access via Load Balancer IP |
 | <a name="output_nat_gateway"></a> [nat\_gateway](#output\_nat\_gateway) | NAT gateway details (null if enable\_nat\_gateway = false) |
 | <a name="output_omni_server"></a> [omni\_server](#output\_omni\_server) | Sidero Omni Management Server details (null if enable\_omni = false) |
+| <a name="output_robot_workers"></a> [robot\_workers](#output\_robot\_workers) | Hetzner Robot vSwitch and onboarded dedicated worker node details (null if enable\_robot\_workers = false) |
 | <a name="output_ssh_private_key"></a> [ssh\_private\_key](#output\_ssh\_private\_key) | Auto-generated private SSH key (if no external public key was provided) |
 | <a name="output_talosconfig"></a> [talosconfig](#output\_talosconfig) | Generated talosctl client configuration (for standalone Talos clusters) |
 | <a name="output_talosconfig_command"></a> [talosconfig\_command](#output\_talosconfig\_command) | Command to generate and fetch talosctl configuration when using Talos Linux distribution |

@@ -1,0 +1,101 @@
+variable "cluster_prefix" {
+  description = "Unique cluster prefix for naming Robot resources"
+  type        = string
+}
+
+variable "cluster_name" {
+  description = "Kubernetes cluster name"
+  type        = string
+}
+
+variable "k8s_network_id" {
+  description = "Hetzner Cloud private network ID to bridge with the Robot vSwitch"
+  type        = string
+}
+
+variable "k8s_network_cidr" {
+  description = "Hetzner Cloud private network CIDR (e.g., 10.0.0.0/16)"
+  type        = string
+}
+
+variable "vswitch_id" {
+  description = "Existing Hetzner Robot vSwitch ID (0 to create a new vSwitch)"
+  type        = number
+  default     = 0
+}
+
+variable "vswitch_vlan" {
+  description = "VLAN ID for the Robot vSwitch (4000-4091)"
+  type        = number
+  default     = 4000
+}
+
+variable "vswitch_subnet_cidr" {
+  description = "Private subnet CIDR dedicated to the Robot vSwitch inside k8s_network_cidr"
+  type        = string
+  default     = "10.0.2.0/24"
+}
+
+variable "ssh_public_key" {
+  description = "SSH public key authorized in Robot Rescue System"
+  type        = string
+}
+
+variable "ssh_private_key" {
+  description = "SSH private key PEM used to connect to Robot Rescue System and flash Talos"
+  type        = string
+  sensitive   = true
+}
+
+variable "load_balancer_ip" {
+  description = "Public IP address of the Hetzner Load Balancer for Kubernetes API registration"
+  type        = string
+}
+
+variable "talos_version" {
+  description = "Talos Linux release version (e.g., v1.14.5)"
+  type        = string
+  default     = "v1.14.5"
+}
+
+variable "talos_schematic_id" {
+  description = "Talos Image Factory schematic ID for bare-metal Robot servers (e.g., with NVIDIA extensions)"
+  type        = string
+}
+
+variable "talos_machine_secrets" {
+  description = "Talos machine secrets from module.talos"
+  type        = any
+  sensitive   = true
+}
+
+variable "talos_client_configuration" {
+  description = "Talos client configuration from module.talos"
+  type        = any
+  sensitive   = true
+}
+
+variable "talos_config" {
+  description = "Rendered talosctl YAML configuration for in-place Robot node upgrades"
+  type        = string
+  sensitive   = true
+}
+
+variable "enable_hcloud_ccm" {
+  description = "Align externalCloudProvider setting with the Talos control plane"
+  type        = bool
+  default     = true
+}
+
+variable "robot_servers" {
+  description = "Map of Hetzner Robot dedicated servers to onboard onto the Talos cluster"
+  type = map(object({
+    server_number = number
+    public_ip     = string
+    private_ip    = string
+    interface     = optional(string, "eth0")
+    target_disk   = optional(string, "/dev/nvme0n1")
+    labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })
+    taints        = optional(list(string), ["nvidia.com/gpu=present:NoSchedule"])
+  }))
+}

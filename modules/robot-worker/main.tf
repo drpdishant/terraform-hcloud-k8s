@@ -1,0 +1,248 @@
+locals {
+  effective_vswitch_id = var.vswitch_id > 0 ? var.vswitch_id : hetznerrobot_vswitch.this[0].id
+  vswitch_gateway      = cidrhost(var.vswitch_subnet_cidr, 1)
+
+  server_metadata = {
+    for name, s in var.robot_servers : name => {
+      server_number = s.server_number
+      public_ip     = s.public_ip
+      private_ip    = strcontains(s.private_ip, "/") ? s.private_ip : "${s.private_ip}/24"
+      interface     = s.interface
+      target_disk   = s.target_disk
+      labels        = merge(s.labels, { "hcloud/node-group" = "robot-${name}" })
+      talos_taints = {
+        for t in s.taints :
+        (strcontains(t, "=") ? split("=", t)[0] : split(":", t)[0]) =>
+        (strcontains(t, "=") ? join("=", slice(split("=", t), 1, length(split("=", t)))) : split(":", t)[1])
+      }
+    }
+  }
+}
+
+resource "hetznerrobot_ssh_key" "robot" {
+  name = "${var.cluster_prefix}-robot-key"
+  data = var.ssh_public_key
+}
+
+resource "hetznerrobot_vswitch" "this" {
+  count = var.vswitch_id == 0 ? 1 : 0
+
+  name              = "${var.cluster_prefix}-vswitch"
+  vlan              = var.vswitch_vlan
+  servers           = [for s in var.robot_servers : s.server_number]
+  cancellation_date = "now"
+}
+
+resource "hcloud_network_subnet" "robot_vswitch" {
+  network_id   = var.k8s_network_id
+  type         = "vswitch"
+  network_zone = "eu-central"
+  ip_range     = var.vswitch_subnet_cidr
+  vswitch_id   = local.effective_vswitch_id
+
+  depends_on = [hetznerrobot_vswitch.this]
+}
+
+resource "hetznerrobot_boot_rescue" "this" {
+  for_each = var.robot_servers
+
+  server_number   = each.value.server_number
+  os              = "linux"
+  authorized_keys = [hetznerrobot_ssh_key.robot.fingerprint]
+}
+
+resource "hetznerrobot_server_reset" "rescue" {
+  for_each = var.robot_servers
+
+  server_number = hetznerrobot_boot_rescue.this[each.key].server_number
+  type          = "hw"
+  triggers = {
+    activation = hetznerrobot_boot_rescue.this[each.key].password
+  }
+}
+
+# Wait for Rescue System SSH, flash bare-metal Talos raw image to target_disk, and reboot into maintenance mode
+resource "null_resource" "flash_talos" {
+  for_each = local.server_metadata
+
+  triggers = {
+    activation  = hetznerrobot_boot_rescue.this[each.key].password
+    target_disk = each.value.target_disk
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      ROBOT_IP     = each.value.public_ip
+      TARGET_DISK  = each.value.target_disk
+      IMAGE_URL    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/metal-amd64.raw.zst"
+      SSH_PRIV_KEY = var.ssh_private_key
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+      SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
+      if [ -n "$SSH_PRIV_KEY" ]; then
+        printf '%s\n' "$SSH_PRIV_KEY" > "$TMP_DIR/id_key"
+        chmod 600 "$TMP_DIR/id_key"
+        SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
+      fi
+
+      echo "Waiting for Rescue System SSH on $ROBOT_IP..."
+      for i in $(seq 1 60); do
+        if ssh $SSH_OPTS "root@$ROBOT_IP" "grep -qi rescue /etc/motd 2>/dev/null || test -d /root/.oldroot" 2>/dev/null; then
+          break
+        fi
+        sleep 5
+      done
+
+      echo "Flashing Talos ($IMAGE_URL) to $TARGET_DISK on $ROBOT_IP..."
+      ssh $SSH_OPTS "root@$ROBOT_IP" "set -euo pipefail; curl -sfL '$IMAGE_URL' | zstdcat > '$TARGET_DISK'; sync; reboot" || true
+
+      echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
+      for i in $(seq 1 60); do
+        if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+          break
+        fi
+        sleep 5
+      done
+    EOT
+  }
+
+  depends_on = [hetznerrobot_server_reset.rescue]
+}
+
+data "talos_machine_configuration" "robot_worker" {
+  for_each = local.server_metadata
+
+  cluster_name     = var.cluster_name
+  machine_type     = "worker"
+  cluster_endpoint = "https://${var.load_balancer_ip}:6443"
+  machine_secrets  = var.talos_machine_secrets
+  talos_version    = var.talos_version
+
+  config_patches = [
+    yamlencode(merge(
+      {
+        machine = {
+          network = {
+            interfaces = [
+              {
+                interface = each.value.interface
+                dhcp      = true
+                vlans = [
+                  {
+                    vlanId    = var.vswitch_vlan
+                    mtu       = 1400
+                    addresses = [each.value.private_ip]
+                    routes = [
+                      {
+                        network = var.k8s_network_cidr
+                        gateway = local.vswitch_gateway
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      var.enable_hcloud_ccm ? {
+        cluster = {
+          externalCloudProvider = {
+            enabled = true
+          }
+        }
+      } : {}
+    )),
+    yamlencode(merge(
+      {
+        apiVersion = "v1alpha1"
+        kind       = "KubeNodeConfig"
+        nodeIP = {
+          validSubnets = [var.vswitch_subnet_cidr]
+        }
+      },
+      length(each.value.labels) > 0 ? { labels = each.value.labels } : {},
+      length(each.value.talos_taints) > 0 ? { taints = each.value.talos_taints } : {}
+    ))
+  ]
+}
+
+locals {
+  worker_config = {
+    for name, cfg in data.talos_machine_configuration.robot_worker : name => join("\n---\n", [
+      for doc in split("\n---\n", cfg.machine_configuration) :
+      doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")
+    ])
+  }
+}
+
+resource "talos_machine_configuration_apply" "this" {
+  for_each = local.server_metadata
+
+  client_configuration        = var.talos_client_configuration
+  machine_configuration_input = local.worker_config[each.key]
+  node                        = each.value.public_ip
+  endpoint                    = each.value.public_ip
+  apply_mode                  = "auto"
+
+  depends_on = [
+    null_resource.flash_talos,
+    hcloud_network_subnet.robot_vswitch
+  ]
+}
+
+# In-place Talos OS upgrade for Robot bare-metal workers when talos_version or talos_schematic_id changes
+resource "null_resource" "upgrade_talos" {
+  for_each = local.server_metadata
+
+  triggers = {
+    talos_version      = var.talos_version
+    talos_schematic_id = var.talos_schematic_id
+    server_number      = tostring(each.value.server_number)
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      TALOS_VERSION = var.talos_version
+      SCHEMATIC_ID  = var.talos_schematic_id
+      ROBOT_IP      = each.value.public_ip
+      TALOSCONFIG   = var.talos_config
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+
+      TC="$TMP_DIR/talosconfig"
+      printf '%s\n' "$TALOSCONFIG" > "$TC"
+      chmod 600 "$TC"
+
+      if command -v talosctl >/dev/null 2>&1; then
+        TALOSCTL=$(command -v talosctl)
+      else
+        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+        curl -sfL "https://github.com/siderolabs/talos/releases/download/$TALOS_VERSION/talosctl-linux-$ARCH" -o "$TMP_DIR/talosctl"
+        chmod +x "$TMP_DIR/talosctl"
+        TALOSCTL="$TMP_DIR/talosctl"
+      fi
+
+      CURRENT_VER=$($TALOSCTL --talosconfig "$TC" --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" version --short 2>/dev/null | awk '/Tag:/ {print $2}' | tail -n1 || true)
+      if [ "$CURRENT_VER" = "$TALOS_VERSION" ]; then
+        echo "Robot Talos node $ROBOT_IP already on $TALOS_VERSION, skipping."
+        exit 0
+      fi
+
+      echo "Upgrading Robot Talos node $ROBOT_IP ($CURRENT_VER -> $TALOS_VERSION) in-place..."
+      $TALOSCTL --talosconfig "$TC" --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" upgrade \
+        --image "factory.talos.dev/installer/$SCHEMATIC_ID:$TALOS_VERSION" \
+        --preserve --wait
+    EOT
+  }
+
+  depends_on = [talos_machine_configuration_apply.this]
+}

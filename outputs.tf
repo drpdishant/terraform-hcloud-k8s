@@ -121,3 +121,11 @@ output "nat_gateway" {
     }
   ) : null
 }
+
+output "robot_workers" {
+  description = "Hetzner Robot vSwitch and onboarded dedicated worker node details (null if enable_robot_workers = false)"
+  value = var.enable_robot_workers && var.k8s_distro == "talos" && !var.enable_omni && length(var.robot_servers) > 0 ? {
+    vswitch_id = module.robot_worker[0].vswitch_id
+    nodes      = module.robot_worker[0].robot_nodes
+  } : null
+}

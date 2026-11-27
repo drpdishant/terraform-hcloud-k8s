@@ -273,3 +273,61 @@ variable "db_password" {
   default     = ""
   sensitive   = true
 }
+
+variable "enable_robot_workers" {
+  description = "Enable onboarding Hetzner Robot dedicated servers onto the Talos cluster via vSwitch"
+  type        = bool
+  default     = false
+}
+
+variable "robot_username" {
+  description = "Hetzner Robot Webservice username (or set HETZNER_ROBOT_USER)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "robot_password" {
+  description = "Hetzner Robot Webservice password (or set HETZNER_ROBOT_PASSWORD)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "robot_vswitch_id" {
+  description = "Existing Hetzner Robot vSwitch ID (0 to create a new vSwitch)"
+  type        = number
+  default     = 0
+}
+
+variable "robot_vswitch_vlan" {
+  description = "VLAN ID for the Robot vSwitch (4000-4091)"
+  type        = number
+  default     = 4000
+}
+
+variable "robot_vswitch_subnet_cidr" {
+  description = "Private subnet CIDR dedicated to the Robot vSwitch inside network_cidr"
+  type        = string
+  default     = "10.0.2.0/24"
+}
+
+variable "robot_talos_schematic_id" {
+  description = "Talos Image Factory schematic ID for Robot bare-metal servers (defaults to var.talos_schematic_id if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "robot_servers" {
+  description = "Map of Hetzner Robot dedicated servers to flash with Talos and join via vSwitch"
+  type = map(object({
+    server_number = number
+    public_ip     = string
+    private_ip    = string
+    interface     = optional(string, "eth0")
+    target_disk   = optional(string, "/dev/nvme0n1")
+    labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })
+    taints        = optional(list(string), ["nvidia.com/gpu=present:NoSchedule"])
+  }))
+  default = {}
+}

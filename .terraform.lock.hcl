@@ -99,6 +99,28 @@ provider "registry.terraform.io/hetznercloud/hcloud" {
   ]
 }
 
+provider "registry.terraform.io/kirchdev/hetznerrobot" {
+  version     = "0.1.1"
+  constraints = "~> 0.1"
+  hashes = [
+    "h1:EV0crGAZqi7witXnB1OQZNvisKW6/P2dAstFAILbrVU=",
+    "zh:066e352ab58d70729c863f4300d8fa751d7afae665fff1e2e0d9b999f4aa3f37",
+    "zh:1d1cbca6a1e2f846590b25b954fe6e73ce73e2a839666ac441b10a9606e677f3",
+    "zh:46b2b454e18ad17dfab9f4d24115249a2dc676a3819478bf899af1b7fbe8a4bf",
+    "zh:46b831df0a6c8ab522f4597c157f3bdc38de0f88fc6d96a25be46cd5c39bdc5f",
+    "zh:56b9b8b3c6995d5265efba12b67e03f0a3fd03b672a985e7558334f5686bcf6a",
+    "zh:6bc8576d39cff3bfb2a65394d5c8df201b29926c50544f3096d0c02c331d6160",
+    "zh:9b880356c118a05a3f22e197a7c2d3a8117b7a846b52deef60f9a611b04bac20",
+    "zh:a3833fe179aff02c2956e443ada526f3e9ce3811393949f28220b3d2d769c1d5",
+    "zh:d2b6b7b67ce0e02b94099c951f287c379c44e72016b4936a9343463e0ace6ed8",
+    "zh:d2fcc62160487a9a31d6b86cb877d0b85fca2d35548d904577a67bd5a5e924bb",
+    "zh:ed721beebafa7c335663acfb7dfa0fd864a84b61c29a435080fc720c05c15db8",
+    "zh:ef0c3e4caafa5893c02aea63bae92b93ccbb26e6385660e274762eaf7c5030fa",
+    "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
+    "zh:feba4b1d0f52d8b5c1eda6e4fe5d0d7dd62c0debcf33d406ce2570110eabc6ca",
+  ]
+}
+
 provider "registry.terraform.io/siderolabs/talos" {
   version     = "0.12.0"
   constraints = "~> 0.12"
