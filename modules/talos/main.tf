@@ -87,7 +87,7 @@ data "talos_machine_configuration" "controlplane" {
 locals {
   controlplane_config = var.enable_omni ? "" : join("\n---\n", [
     for doc in split("\n---\n", data.talos_machine_configuration.controlplane[0].machine_configuration) :
-    doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")
+    doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig") && !strcontains(doc, "kind: HostnameConfig")
   ])
 
   user_data = [
@@ -98,6 +98,14 @@ locals {
       enable_omni      = var.enable_omni
       omni_ip          = var.omni_ip
       node_index       = i
-    }) : local.controlplane_config
+      }) : join("\n---\n", [
+      local.controlplane_config,
+      yamlencode({
+        apiVersion = "v1alpha1"
+        kind       = "HostnameConfig"
+        auto       = "off"
+        hostname   = "${var.cluster_prefix != "" ? var.cluster_prefix : var.cluster_name}-cp-${i + 1}"
+      })
+    ])
   ]
 }

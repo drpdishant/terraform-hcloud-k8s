@@ -8,6 +8,12 @@ variable "server_count" {
   type        = number
 }
 
+variable "cluster_prefix" {
+  description = "Unique cluster prefix used for deterministic control plane hostnames"
+  type        = string
+  default     = ""
+}
+
 variable "cluster_name" {
   description = "Name prefix for the cluster"
   type        = string

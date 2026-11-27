@@ -31,6 +31,7 @@ module "worker" {
   k8s_distro       = var.k8s_distro
   k8s_version      = var.k8s_version
   flannel_backend  = var.flannel_backend
+  cluster_prefix   = local.cluster_prefix
   cluster_name     = var.cluster_name
   cluster_token    = local.k8s_cluster_token
   load_balancer_ip = hcloud_load_balancer.k8s_lb.ipv4

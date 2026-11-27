@@ -174,8 +174,16 @@ data "talos_machine_configuration" "robot_worker" {
 locals {
   worker_config = {
     for name, cfg in data.talos_machine_configuration.robot_worker : name => join("\n---\n", [
-      for doc in split("\n---\n", cfg.machine_configuration) :
-      doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")
+      join("\n---\n", [
+        for doc in split("\n---\n", cfg.machine_configuration) :
+        doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig") && !strcontains(doc, "kind: HostnameConfig")
+      ]),
+      yamlencode({
+        apiVersion = "v1alpha1"
+        kind       = "HostnameConfig"
+        auto       = "off"
+        hostname   = "${var.cluster_prefix}-robot-${name}"
+      })
     ])
   }
 }

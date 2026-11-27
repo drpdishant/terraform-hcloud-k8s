@@ -14,6 +14,12 @@ variable "flannel_backend" {
   default     = "vxlan"
 }
 
+variable "cluster_prefix" {
+  description = "Unique cluster prefix used for deterministic static worker hostnames"
+  type        = string
+  default     = ""
+}
+
 variable "cluster_name" {
   description = "Name of the Kubernetes cluster"
   type        = string

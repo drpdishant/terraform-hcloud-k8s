@@ -179,7 +179,23 @@ locals {
           worker_volume_id = lookup(var.worker_volume_ids, k, "")
           labels           = w.labels
           taints           = w.taints
-        }) : local.group_user_data[w.group]
+          }) : (
+          var.k8s_distro == "talos" && !var.enable_omni ? join("\n---\n", [
+            for doc in split("\n---\n", local.group_user_data[w.group]) :
+            doc if !strcontains(doc, "kind: HostnameConfig")
+            ]) != "" ? join("\n---\n", [
+            join("\n---\n", [
+              for doc in split("\n---\n", local.group_user_data[w.group]) :
+              doc if !strcontains(doc, "kind: HostnameConfig")
+            ]),
+            yamlencode({
+              apiVersion = "v1alpha1"
+              kind       = "HostnameConfig"
+              auto       = "off"
+              hostname   = "${var.cluster_prefix != "" ? var.cluster_prefix : var.cluster_name}-wk-${k}"
+            })
+          ]) : local.group_user_data[w.group] : local.group_user_data[w.group]
+        )
       )
     )
   }
