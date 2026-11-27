@@ -2,6 +2,8 @@
 
 This guide covers onboarding dedicated **Hetzner Robot** GPU servers onto a **Talos Linux (`v1.14.5`)** cluster running in Hetzner Cloud, keeping general-purpose workloads on autoscaling Hetzner Cloud workers while isolating **vLLM** inference workloads on tainted bare-metal GPU nodes.
 
+> **Using Sidero Omni (`omni_only = true`)?** See [Talos & Omni Guide — Section 3](talos-and-omni.md#3-omni-only-workflow-talos-cluster--karpenter--hetzner-robot-servers) for combining Omni-managed clusters, Karpenter autoscaling, and Robot vSwitch servers.
+
 ---
 
 ## Architecture Overview

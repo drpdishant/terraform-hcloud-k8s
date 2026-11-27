@@ -103,5 +103,201 @@ omni_admin_email    = "admin@omni.internal" # Initial admin login email
    ```bash
    terraform output omni_server
    ```
-2. Open `https://<OMNI_SERVER_PUBLIC_IP>:443` in your browser.
+2. Open `https://<OMNI_LB_IP_OR_DOMAIN>` in your browser (accepting the self-signed cert or using your TLS-terminating proxy/DNS).
 3. Sign in using your configured `omni_admin_email` and auto-generated `admin_credentials.password`.
+
+---
+
+## 3. Omni-Only Workflow: Talos Cluster + Karpenter + Hetzner Robot Servers
+
+When deploying Omni with `omni_only = true`, Omni acts as the persistent control-plane manager while **Karpenter** autoscales Hetzner Cloud workers and **Hetzner Robot** bare-metal servers join over a **vSwitch**:
+
+```mermaid
+---
+config:
+  layout: elk
+  theme: dark
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  flowchart:
+    nodeSpacing: 60
+    rankSpacing: 60
+    padding: 10
+---
+flowchart TD
+    Admin["Admin (Omni UI / omnictl / kubectl)"] -->|"HTTPS :443 / :5556 / :8100"| OmniLB["Hetzner LB (omni_lb)\nStable Endpoint"]
+    OmniLB -->|"Private IP"| OmniVM["Omni Server + 20GB Volume\n(omni.db + dex.db + omni.asc)"]
+
+    subgraph CloudNet["Hetzner Private Network (10.0.0.0/16)"]
+        CP["Talos Control Planes (10.0.1.2..4)\nRegistered via SideroLink"]
+        Karpenter["Karpenter Controller\n(HCloudNodeClass + NodePool)"]
+        WK["Karpenter Cloud Workers (10.0.1.X)\nAuto-provisioned via Omni Join Config"]
+        VS["hcloud_network_subnet\ntype=vswitch (10.0.2.0/24)"]
+    end
+
+    subgraph Robot["Hetzner Robot Bare-Metal / GPU (10.0.2.X)"]
+        RB["Robot Server (eth0.4000, MTU 1400)\nFlashed w/ Talos + NVIDIA Extensions"]
+    end
+
+    CP -->|"SideroLink :8090 / WG :50180"| OmniLB
+    CP -->|"Scale Workers"| Karpenter
+    Karpenter -->|"Provision + userDataSecretRef"| WK
+    WK -->|"SideroLink Auto-Register"| OmniLB
+    VS <-->|"VLAN 4000"| RB
+    RB -->|"SideroLink :8090"| OmniLB
+```
+
+### Step 1: Deploy Omni Management Plane (`omni_only = true`)
+1. Run `terraform apply -var-file=tests/configs/omni-only.tfvars -var="omni_domain=omni.example.com"`.
+2. Retrieve the Load Balancer IP (`public_ip`) and persistent Primary IP (`server_public_ip`) from `terraform output omni_server`.
+3. Point your DNS `A` record (`omni.example.com`) to **`public_ip` (the Load Balancer IP)**.
+
+### Step 2: Create the Talos Cluster in Omni
+1. In the Omni UI (`https://omni.example.com`), click **Download Installation Media** (select Hetzner Cloud `amd64` or copy the **SideroLink Join Config**).
+2. Provision 3 control plane VMs in Hetzner Cloud (`cx23`, attached to the same `hcloud_network` `10.0.1.0/24`, with the Omni SideroLink `user_data`), or use Omni's Hetzner Infra Provider.
+3. Once the 3 machines appear in Omni **Machines**, create a Talos cluster (via Omni UI or `omnictl cluster template sync`) with:
+   - `KubeFlannelCNIConfig` / `KubeProxyConfig` disabled (for Cilium `kubeProxyReplacement = true`)
+   - `nodeIP.validSubnets: ["10.0.1.0/24"]`
+   - `externalCloudProvider.enabled: true`
+4. Install **Cilium** (`kubeProxyReplacement=true`, `karpenter` / `k8sServiceHost=127.0.0.1`, `k8sServicePort=7445`), **`hcloud-cloud-controller-manager`**, and **`hcloud-csi`** into the cluster.
+
+### Step 3: Add Karpenter Autoscaling (`karpenter-provider-hetzner`)
+To let Karpenter autoscale Hetzner Cloud workers into the Omni-managed cluster:
+
+1. **Extract Omni's SideroLink Registration YAML** from the Omni UI (**Machines → Join Config**) or `omnictl get jointokens` and combine it with a `KubeNodeConfig` patch for the pool's labels/taints:
+   ```yaml
+   # omni-worker-userdata.yaml
+   apiVersion: v1alpha1
+   kind: SideroLinkConfig
+   apiUrl: https://omni.example.com:8090/?jointoken=<OMNI_JOIN_TOKEN>
+   ---
+   apiVersion: v1alpha1
+   kind: EventSinkConfig
+   endpoint: '[fdae:41e4:649b:9303::1]:8091'
+   ---
+   apiVersion: v1alpha1
+   kind: KmsgLogConfig
+   name: omni-kmsg
+   url: tcp://[fdae:41e4:649b:9303::1]:8092
+   ---
+   apiVersion: v1alpha1
+   kind: TrustedRootsConfig
+   name: omni-ca
+   certificates: |
+     <OMNI_CA_CERT_PEM>
+   ---
+   apiVersion: v1alpha1
+   kind: KubeNodeConfig
+   nodeIP:
+     validSubnets:
+       - 10.0.1.0/24
+   labels:
+     role: general
+   ```
+2. **Create Secrets & Install `karpenter-provider-hetzner`**:
+   ```bash
+   kubectl -n kube-system create secret generic hcloud-token \
+     --from-literal=token="<HCLOUD_TOKEN>"
+
+   kubectl -n kube-system create secret generic karpenter-userdata-general \
+     --from-file=userData=omni-worker-userdata.yaml
+
+   helm upgrade --install karpenter-provider-hetzner \
+     oci://ghcr.io/stubbi/charts/karpenter-provider-hetzner \
+     --version 3.1.0 \
+     --namespace kube-system \
+     --set clusterName="<CLUSTER_NAME>" \
+     --set auth.secretRef.name=hcloud-token \
+     --set auth.secretRef.key=token
+   ```
+3. **Apply `HCloudNodeClass` & `NodePool`**:
+   ```yaml
+   apiVersion: karpenter.hetzner.cloud/v1
+   kind: HCloudNodeClass
+   metadata:
+     name: general
+   spec:
+     locations: ["fsn1"]
+     networkID: <HCLOUD_NETWORK_ID>
+     firewallIDs: [<HCLOUD_FIREWALL_ID>]
+     sshKeyIDs: [<HCLOUD_SSH_KEY_ID>]
+     enablePublicIPv4: true   # Set false if using NAT gateway + explicit eth0 routes
+     enablePublicIPv6: false
+     placementGroupStrategy: none
+     imageSelector:
+       family: talos
+       selector:
+         os: talos
+         version: v1.14.5
+     userDataSecretRef:
+       name: karpenter-userdata-general
+       namespace: kube-system
+       key: userData
+   ---
+   apiVersion: karpenter.sh/v1
+   kind: NodePool
+   metadata:
+     name: general
+   spec:
+     template:
+       metadata:
+         labels:
+           role: general
+       spec:
+         nodeClassRef:
+           group: karpenter.hetzner.cloud
+           kind: HCloudNodeClass
+           name: general
+         requirements:
+           - key: kubernetes.io/arch
+             operator: In
+             values: ["amd64"]
+           - key: karpenter.sh/capacity-type
+             operator: In
+             values: ["on-demand"]
+           - key: node.kubernetes.io/instance-type
+             operator: In
+             values: ["cx23", "cpx22"]
+     limits:
+       nodes: "5"
+   ```
+4. Configure an **Auto-Accept / Dynamic MachineSet** in Omni (or label-matched MachineClass) so newly registered SideroLink machines join the cluster's worker MachineSet automatically.
+
+### Step 4: Add Hetzner Robot Bare-Metal / GPU Servers
+1. **Bridge vSwitch to the Cloud Network**: Create a vSwitch (VLAN `4000`) in Hetzner Robot, assign your Robot server(s), and attach a `vswitch` subnet (`10.0.2.0/24`) to `hcloud_network.k8s_net` (see [Hetzner Robot GPU Onboarding](hetzner-robot-gpu-talos.md)).
+2. **Flash Bare-Metal Talos**: Boot the Robot server into **Linux Rescue System**, stream the Talos Image Factory `metal-amd64.raw.zst` image (with `nonfree-kmod-nvidia` + `nvidia-container-toolkit` extensions for GPU nodes) to `/dev/nvme0n1`, and reboot into Talos maintenance mode (`:50000`).
+3. **Register into Omni with vSwitch Networking**:
+   Combine Omni's `SideroLinkConfig` YAML with the vSwitch VLAN interface patch and apply it:
+   ```yaml
+   # robot-omni-patch.yaml
+   machine:
+     network:
+       interfaces:
+         - interface: eth0
+           dhcp: true
+           vlans:
+             - vlanId: 4000
+               mtu: 1400
+               addresses:
+                 - 10.0.2.10/24
+               routes:
+                 - network: 10.0.0.0/16
+                   gateway: 10.0.2.1
+   ---
+   apiVersion: v1alpha1
+   kind: KubeNodeConfig
+   nodeIP:
+     validSubnets:
+       - 10.0.2.0/24
+   labels:
+     workload: llm
+     accelerator: nvidia
+   taints:
+     nvidia.com/gpu: present:NoSchedule
+   ```
+   ```bash
+   cat omni-join-config.yaml <(echo "---") robot-omni-patch.yaml > robot-register.yaml
+   talosctl apply-config --insecure --nodes <ROBOT_PUBLIC_IP> --endpoints <ROBOT_PUBLIC_IP> --file robot-register.yaml
+   ```
+4. The Robot server appears in Omni **Machines**; assign it to your cluster's GPU worker MachineSet in Omni (or via `omnictl cluster template sync`) and deploy the NVIDIA Device Plugin as described in [Hetzner Robot GPU Onboarding](hetzner-robot-gpu-talos.md).
