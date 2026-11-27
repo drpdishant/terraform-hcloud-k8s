@@ -1,6 +1,6 @@
 # Optional Hetzner Robot Dedicated Server Onboarding (Talos via vSwitch)
 module "robot_worker" {
-  count  = var.enable_robot_workers && var.k8s_distro == "talos" && !var.enable_omni && length(var.robot_servers) > 0 ? 1 : 0
+  count  = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !var.enable_omni && length(var.robot_servers) > 0 ? 1 : 0
   source = "./modules/robot-worker"
 
   cluster_prefix             = local.cluster_prefix
@@ -12,7 +12,7 @@ module "robot_worker" {
   vswitch_subnet_cidr        = var.robot_vswitch_subnet_cidr
   ssh_public_key             = var.ssh_public_key != "" ? var.ssh_public_key : tls_private_key.cluster_ssh[0].public_key_openssh
   ssh_private_key            = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
-  load_balancer_ip           = hcloud_load_balancer.k8s_lb.ipv4
+  load_balancer_ip           = hcloud_load_balancer.k8s_lb[0].ipv4
   talos_version              = var.talos_version
   talos_schematic_id         = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
   talos_machine_secrets      = module.talos[0].machine_secrets

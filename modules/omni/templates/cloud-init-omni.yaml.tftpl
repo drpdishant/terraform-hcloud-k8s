@@ -28,10 +28,12 @@ write_files:
   - path: /etc/omni-init/dex.yaml
     permissions: '0644'
     content: |
-      issuer: https://__OMNI_PUBLIC_IP__:5556
+      issuer: https://${omni_endpoint}:5556
 
       storage:
-        type: memory
+        type: sqlite3
+        config:
+          file: /var/lib/omni/data/dex.db
 
       web:
         https: 0.0.0.0:5556
@@ -48,8 +50,8 @@ write_files:
           id: omni
           secret: omni-dex-secret
           redirectURIs:
-            - https://__OMNI_PUBLIC_IP__/oidc/consume
-            - https://__OMNI_PUBLIC_IP__/auth/oidc/callback
+            - https://${omni_endpoint}/oidc/consume
+            - https://${omni_endpoint}/auth/oidc/callback
 
       staticPasswords:
         - email: "${omni_admin_email}"
@@ -70,6 +72,7 @@ write_files:
           volumes:
             - /var/lib/omni/config/dex.yaml:/etc/dex/dex.yaml:ro
             - /var/lib/omni/config:/etc/dex/tls:ro
+            - /var/lib/omni/data:/var/lib/omni/data
           command:
             - dex
             - serve
@@ -186,27 +189,36 @@ runcmd:
     done
     
     if [ -b "$DEV" ]; then
-      if ! blkid "$DEV" | grep -q "ext4"; then
+      FS_TYPE=$(blkid -o value -s TYPE "$DEV" 2>/dev/null || true)
+      if [ "$FS_TYPE" != "ext4" ]; then
         echo "Formatting volume $DEV with ext4..."
         mkfs.ext4 -F "$DEV"
       fi
       mount "$DEV" "$MNT_DIR"
-      echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
+      grep -q "$MNT_DIR" /etc/fstab || echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
     fi
 
     # Remove any directory artifacts created by Docker Compose for missing files
     rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/config/omni-config.yaml
 
-    # Populate configuration & TLS certificates on mounted volume
-    PUB_IP=$(curl -sfL --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+    # Populate configuration & TLS certificates on mounted volume (SAN includes LB IP, persistent server IP, and optional domain)
+    OMNI_EP="${omni_endpoint}"
+    SAN_EXT="IP:${omni_lb_ip},IP:${omni_primary_ip},IP:127.0.0.1,DNS:omni.internal,DNS:auth.internal,DNS:localhost"
+    if [ -n "${omni_domain}" ]; then
+      SAN_EXT="DNS:${omni_domain},$SAN_EXT"
+    fi
     mkdir -p /var/lib/omni/config /var/lib/omni/data
-    chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/data
+    chmod 755 /var/lib/omni /var/lib/omni/config
+    chmod 777 /var/lib/omni/data
+    if [ -n "${omni_domain}" ]; then
+      grep -q " ${omni_domain}$" /etc/hosts || echo "127.0.0.1 ${omni_domain}" >> /etc/hosts
+    fi
     openssl req -x509 -newkey rsa:2048 -nodes \
       -keyout /var/lib/omni/config/tls.key \
       -out /var/lib/omni/config/tls.crt \
       -days 3650 \
       -subj "/CN=${cluster_prefix}-omni/O=Sidero Labs Omni" \
-      -addext "subjectAltName=IP:$PUB_IP,IP:127.0.0.1,DNS:omni.internal,DNS:auth.internal,DNS:localhost"
+      -addext "subjectAltName=$SAN_EXT"
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
     chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
@@ -234,12 +246,12 @@ runcmd:
     cp /var/lib/omni/config/tls.crt /usr/local/share/ca-certificates/omni-dex.crt
     update-ca-certificates
 
-    # Generate bcrypt password hash (cost >= 10 required by Dex) and substitute public IP in Dex config
+    # Generate bcrypt password hash (cost >= 10 required by Dex)
     DEX_HASH=$(htpasswd -nbBC 10 "${omni_admin_email}" "${omni_admin_password}" | cut -d: -f2)
-    python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]).replace("__OMNI_PUBLIC_IP__", sys.argv[2]); open(p,"w").write(d)' "$DEX_HASH" "$PUB_IP"
+    python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]); open(p,"w").write(d)' "$DEX_HASH"
 
-    # Launch Sidero Omni & Dex Containers
-    echo "OMNI_PUBLIC_IP=$PUB_IP" > /var/lib/omni/.env
+    # Launch Sidero Omni & Dex Containers with stable Load Balancer endpoint
+    echo "OMNI_PUBLIC_IP=$OMNI_EP" > /var/lib/omni/.env
     cd /var/lib/omni
     docker compose up -d
     echo "Sidero Omni & Dex OIDC Server startup successfully triggered."

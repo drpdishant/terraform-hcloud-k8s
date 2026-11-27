@@ -1,5 +1,5 @@
 locals {
-  worker_nodes = merge([
+  worker_nodes = var.omni_only ? {} : merge([
     for group_name, group in var.worker_groups : {
       for idx in range(group.count) : "${group_name}-${idx + 1}" => {
         group       = group_name
@@ -34,15 +34,15 @@ module "worker" {
   cluster_prefix   = local.cluster_prefix
   cluster_name     = var.cluster_name
   cluster_token    = local.k8s_cluster_token
-  load_balancer_ip = hcloud_load_balancer.k8s_lb.ipv4
+  load_balancer_ip = var.omni_only ? "" : hcloud_load_balancer.k8s_lb[0].ipv4
   enable_omni      = var.enable_omni
-  omni_ip          = var.enable_omni ? module.omni[0].public_ip : ""
-  worker_groups    = var.worker_groups
+  omni_ip          = var.enable_omni || var.omni_only ? module.omni[0].public_ip : ""
+  worker_groups    = var.omni_only ? {} : var.worker_groups
   worker_volume_ids = {
     for k, v in hcloud_volume.worker_vol : k => v.id
   }
   talos_version                = var.talos_version
-  talos_machine_secrets        = var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
+  talos_machine_secrets        = !var.omni_only && var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
   network_cidr                 = var.network_cidr
   subnetwork_cidr              = var.subnetwork_cidr
   enable_public_ipv4           = !var.enable_nat_gateway

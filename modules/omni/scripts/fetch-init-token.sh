@@ -9,6 +9,8 @@ set -euo pipefail
 : "${OMNI_ADMIN_PASSWORD:?OMNI_ADMIN_PASSWORD is required}"
 : "${OUT_DIR:?OUT_DIR is required}"
 
+OMNI_CONNECT_IP="${OMNI_LB_IP:-$OMNI_IP}"
+export OMNI_CONNECT_IP
 OMNI_VERSION="${OMNI_VERSION:-v1.13.3}"
 mkdir -p "${OUT_DIR}"
 
@@ -25,10 +27,15 @@ if [ -z "$OMNICTL_BIN" ]; then
 fi
 export OMNICTL_BIN
 
-echo "Waiting for Sidero Omni (${OMNI_IP}:443) and Dex (${OMNI_IP}:5556) to be ready..."
+CURL_RESOLVE=()
+if [ "$OMNI_IP" != "$OMNI_CONNECT_IP" ]; then
+  CURL_RESOLVE=(--resolve "${OMNI_IP}:443:${OMNI_CONNECT_IP}" --resolve "${OMNI_IP}:5556:${OMNI_CONNECT_IP}")
+fi
+
+echo "Waiting for Sidero Omni (${OMNI_IP}:443 via ${OMNI_CONNECT_IP}) and Dex (${OMNI_IP}:5556) to be ready..."
 for i in $(seq 1 72); do
-  if curl -sk -o /dev/null --max-time 3 "https://${OMNI_IP}:443" && \
-     curl -sk -o /dev/null --max-time 3 "https://${OMNI_IP}:5556/.well-known/openid-configuration"; then
+  if curl -sk "${CURL_RESOLVE[@]}" -o /dev/null --max-time 3 "https://${OMNI_IP}:443" && \
+     curl -sk "${CURL_RESOLVE[@]}" -o /dev/null --max-time 3 "https://${OMNI_IP}:5556/.well-known/openid-configuration"; then
     break
   fi
   if [ "$i" -eq 72 ]; then
@@ -46,6 +53,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import ssl
 import subprocess
 import sys
@@ -54,10 +62,19 @@ import urllib.parse
 import urllib.request
 
 omni_ip = os.environ["OMNI_IP"]
+omni_connect_ip = os.environ.get("OMNI_CONNECT_IP", omni_ip)
 email = os.environ["OMNI_ADMIN_EMAIL"]
 password = os.environ["OMNI_ADMIN_PASSWORD"]
 out_dir = os.environ["OUT_DIR"]
 omnictl = os.environ["OMNICTL_BIN"]
+
+if omni_ip != omni_connect_ip:
+    _orig_getaddrinfo = socket.getaddrinfo
+    def _custom_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        if host == omni_ip:
+            host = omni_connect_ip
+        return _orig_getaddrinfo(host, port, family, type, proto, flags)
+    socket.getaddrinfo = _custom_getaddrinfo
 
 ctx = ssl.create_default_context()
 ctx.check_hostname = False
@@ -79,7 +96,7 @@ no_redir_opener = urllib.request.build_opener(
 )
 
 # 1. Fetch Omni server TLS certificate
-pem_cert = ssl.get_server_certificate((omni_ip, 443))
+pem_cert = ssl.get_server_certificate((omni_connect_ip, 443))
 ca_path = os.path.join(out_dir, "omni-ca.crt")
 with open(ca_path, "w") as f:
     f.write(pem_cert)
@@ -191,7 +208,7 @@ omniconfig_yaml = (
     f"context: default\n"
     f"contexts:\n"
     f"  default:\n"
-    f"    url: https://{omni_ip}:443\n"
+    f"    url: https://{omni_connect_ip}:443\n"
     f"    auth:\n"
     f"      siderov1:\n"
     f"        identity: {email}\n"

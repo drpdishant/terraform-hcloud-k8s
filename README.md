@@ -219,7 +219,9 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 | <a name="input_omni_admin_password"></a> [omni\_admin\_password](#input\_omni\_admin\_password) | Admin user password for Dex OIDC login (leave empty to auto-generate) | `string` | `""` | no |
 | <a name="input_omni_auth0_client_id"></a> [omni\_auth0\_client\_id](#input\_omni\_auth0\_client\_id) | Auth0 Client ID (required if omni\_auth\_provider = 'auth0') | `string` | `""` | no |
 | <a name="input_omni_auth0_domain"></a> [omni\_auth0\_domain](#input\_omni\_auth0\_domain) | Auth0 domain URL (required if omni\_auth\_provider = 'auth0') | `string` | `""` | no |
+| <a name="input_omni_domain"></a> [omni\_domain](#input\_omni\_domain) | Optional custom DNS domain pointing to the Omni Load Balancer IP (defaults to LB IPv4 if empty) | `string` | `""` | no |
 | <a name="input_omni_auth_provider"></a> [omni\_auth\_provider](#input\_omni\_auth\_provider) | Authentication provider mode: 'dex' (inbuilt self-hosted Dex OIDC) or 'auth0' | `string` | `"dex"` | no |
+| <a name="input_omni_only"></a> [omni\_only](#input\_omni\_only) | Provision only the Sidero Omni management plane (LB, persistent volume, Primary IP, Omni/Dex, network, firewall) without any Kubernetes cluster nodes | `bool` | `false` | no |
 | <a name="input_omni_server_type"></a> [omni\_server\_type](#input\_omni\_server\_type) | Hetzner Cloud server type for the Sidero Omni management server | `string` | `"cx23"` | no |
 | <a name="input_omni_volume_size"></a> [omni\_volume\_size](#input\_omni\_volume\_size) | Size of the Hetzner Cloud Volume (in GB) for Sidero Omni data persistence | `number` | `20` | no |
 | <a name="input_os_image"></a> [os\_image](#input\_os\_image) | Base OS image for Hetzner Cloud instances (e.g., ubuntu-24.04, debian-12, rocky-9, almalinux-9, or a custom image ID) | `string` | `"ubuntu-24.04"` | no |

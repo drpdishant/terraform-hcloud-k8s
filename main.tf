@@ -1,17 +1,20 @@
 # Hetzner Cloud Load Balancer for Kubernetes API Server Endpoint
 resource "hcloud_load_balancer" "k8s_lb" {
+  count              = var.omni_only ? 0 : 1
   name               = "${local.cluster_prefix}-lb"
   load_balancer_type = "lb11"
   location           = var.location
 }
 
 resource "hcloud_load_balancer_network" "k8s_lb_net" {
-  load_balancer_id = hcloud_load_balancer.k8s_lb.id
+  count            = var.omni_only ? 0 : 1
+  load_balancer_id = hcloud_load_balancer.k8s_lb[0].id
   network_id       = hcloud_network.k8s_net.id
 }
 
 resource "hcloud_load_balancer_service" "k8s_lb_api" {
-  load_balancer_id = hcloud_load_balancer.k8s_lb.id
+  count            = var.omni_only ? 0 : 1
+  load_balancer_id = hcloud_load_balancer.k8s_lb[0].id
   protocol         = "tcp"
   listen_port      = 6443
   destination_port = 6443
@@ -27,7 +30,7 @@ resource "hcloud_load_balancer_service" "k8s_lb_api" {
 
 # K3s Submodule Call
 module "k3s" {
-  count  = var.k8s_distro == "k3s" ? 1 : 0
+  count  = !var.omni_only && var.k8s_distro == "k3s" ? 1 : 0
   source = "./modules/k3s"
 
   server_count           = var.server_count
@@ -37,16 +40,16 @@ module "k3s" {
   use_external_datastore = local.use_external_datastore
   datastore_server_ip    = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
   db_password            = local.k8s_db_password
-  load_balancer_ip       = hcloud_load_balancer.k8s_lb.ipv4
+  load_balancer_ip       = hcloud_load_balancer.k8s_lb[0].ipv4
   k8s_data_volume_ids    = [for v in hcloud_volume.k8s_data_vol : v.id]
 }
 
 # RKE2 Submodule Call
 module "rke2" {
-  count  = var.k8s_distro == "rke2" ? 1 : 0
+  count  = !var.omni_only && var.k8s_distro == "rke2" ? 1 : 0
   source = "./modules/rke2"
 
-  load_balancer_id       = hcloud_load_balancer.k8s_lb.id
+  load_balancer_id       = hcloud_load_balancer.k8s_lb[0].id
   server_count           = var.server_count
   k8s_version            = var.k8s_version
   flannel_backend        = var.flannel_backend
@@ -54,21 +57,21 @@ module "rke2" {
   use_external_datastore = local.use_external_datastore
   datastore_server_ip    = local.use_external_datastore ? tolist(hcloud_server.datastore[0].network)[0].ip : ""
   db_password            = local.k8s_db_password
-  load_balancer_ip       = hcloud_load_balancer.k8s_lb.ipv4
+  load_balancer_ip       = hcloud_load_balancer.k8s_lb[0].ipv4
   k8s_data_volume_ids    = [for v in hcloud_volume.k8s_data_vol : v.id]
 }
 
 # Talos Submodule Call
 module "talos" {
-  count  = var.k8s_distro == "talos" ? 1 : 0
+  count  = !var.omni_only && var.k8s_distro == "talos" ? 1 : 0
   source = "./modules/talos"
 
-  load_balancer_id                   = hcloud_load_balancer.k8s_lb.id
+  load_balancer_id                   = hcloud_load_balancer.k8s_lb[0].id
   server_count                       = var.server_count
   cluster_prefix                     = local.cluster_prefix
   cluster_name                       = var.cluster_name
   cluster_token                      = local.k8s_cluster_token
-  load_balancer_ip                   = hcloud_load_balancer.k8s_lb.ipv4
+  load_balancer_ip                   = hcloud_load_balancer.k8s_lb[0].ipv4
   enable_omni                        = var.enable_omni
   omni_ip                            = var.enable_omni ? module.omni[0].public_ip : ""
   talos_version                      = var.talos_version
@@ -82,7 +85,7 @@ module "talos" {
 
 # Sidero Omni Submodule Call
 module "omni" {
-  count  = var.enable_omni ? 1 : 0
+  count  = var.enable_omni || var.omni_only ? 1 : 0
   source = "./modules/omni"
 
   cluster_prefix       = local.cluster_prefix
@@ -99,11 +102,15 @@ module "omni" {
   omni_admin_password  = var.omni_admin_password
   omni_auth0_domain    = var.omni_auth0_domain
   omni_auth0_client_id = var.omni_auth0_client_id
+  omni_only            = var.omni_only
+  omni_domain          = var.omni_domain
+
+  depends_on = [hcloud_network_subnet.k8s_subnet]
 }
 
 # Automatically build/upload Talos Linux Hetzner Cloud snapshot when no explicit talos_image is provided
 resource "imager_image" "talos" {
-  count        = var.k8s_distro == "talos" && var.talos_image == "" ? 1 : 0
+  count        = !var.omni_only && var.k8s_distro == "talos" && var.talos_image == "" ? 1 : 0
   image_url    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/hcloud-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}.raw.xz"
   architecture = startswith(var.server_type, "cax") ? "arm" : "x86"
   location     = var.location
@@ -122,7 +129,7 @@ resource "imager_image" "talos" {
 
 # Common Control Plane Server Instance(s)
 resource "hcloud_server" "k8s_server" {
-  count        = var.server_count
+  count        = var.omni_only ? 0 : var.server_count
   name         = "${local.cluster_prefix}-cp-${count.index + 1}"
   server_type  = var.server_type
   image        = var.k8s_distro == "talos" ? (var.talos_image != "" ? var.talos_image : imager_image.talos[0].image_id) : var.os_image
@@ -155,9 +162,9 @@ resource "hcloud_server" "k8s_server" {
 
 # Attach Control Plane Servers to Load Balancer
 resource "hcloud_load_balancer_target" "k8s_lb_target" {
-  count            = var.server_count
+  count            = var.omni_only ? 0 : var.server_count
   type             = "server"
-  load_balancer_id = hcloud_load_balancer.k8s_lb.id
+  load_balancer_id = hcloud_load_balancer.k8s_lb[0].id
   server_id        = hcloud_server.k8s_server[count.index].id
   use_private_ip   = true
 
@@ -168,9 +175,11 @@ resource "hcloud_load_balancer_target" "k8s_lb_target" {
 
 # Print Bootstrap / Cluster Join Token and full agent join command
 resource "null_resource" "k8s_join_info" {
+  count = var.omni_only ? 0 : 1
+
   triggers = {
     server_id  = hcloud_server.k8s_server[0].id
-    lb_ip      = hcloud_load_balancer.k8s_lb.ipv4
+    lb_ip      = hcloud_load_balancer.k8s_lb[0].ipv4
     k8s_distro = var.k8s_distro
   }
 
@@ -191,7 +200,7 @@ echo "  Go-Task Incus RKE2 Agent Up Command:"
 echo "  ${module.rke2[0].agent_task_command}"
 %{else}%{if var.k8s_distro == "talos"~}
 echo "  Talos API Endpoint:"
-echo "  https://${hcloud_load_balancer.k8s_lb.ipv4}:50000"
+echo "  https://${hcloud_load_balancer.k8s_lb[0].ipv4}:50000"
 echo ""
 echo "  Talosctl Kubeconfig Command:"
 echo "  ${module.talos[0].kubeconfig_command}"
@@ -220,7 +229,7 @@ EOT
 
 # Automatically register Talos nodes with Omni in maintenance mode using extracted join config
 resource "null_resource" "talos_omni_join" {
-  count = var.k8s_distro == "talos" && var.enable_omni && var.omni_auth_provider == "dex" && var.talos_image != "" ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && var.enable_omni && var.omni_auth_provider == "dex" && var.talos_image != "" ? 1 : 0
 
   triggers = {
     server_ids       = join(",", hcloud_server.k8s_server[*].id)

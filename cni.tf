@@ -1,6 +1,6 @@
 # Install Cilium CNI via Helm for Talos (standalone) and K3s (RKE2 uses built-in rke2-cilium)
 resource "null_resource" "cilium" {
-  count = (var.k8s_distro == "talos" && !var.enable_omni) || var.k8s_distro == "k3s" ? 1 : 0
+  count = !var.omni_only && ((var.k8s_distro == "talos" && !var.enable_omni) || var.k8s_distro == "k3s") ? 1 : 0
 
   triggers = {
     cni_tf_sha        = filesha256("${path.module}/cni.tf")
@@ -16,7 +16,7 @@ resource "null_resource" "cilium" {
     environment = {
       K8S_DISTRO        = var.k8s_distro
       CP_IP             = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP             = hcloud_load_balancer.k8s_lb.ipv4
+      LB_IP             = hcloud_load_balancer.k8s_lb[0].ipv4
       CILIUM_VERSION    = var.cilium_version
       OPERATOR_REPLICAS = var.server_count >= 2 ? "2" : "1"
       ENABLE_HCLOUD_CCM = var.enable_hcloud_ccm ? "true" : "false"

@@ -4,8 +4,18 @@ output "server_name" {
 }
 
 output "public_ip" {
-  description = "Public IP address of Sidero Omni Server"
-  value       = hcloud_server.omni_server.ipv4_address
+  description = "Stable Load Balancer IPv4 address for Sidero Omni"
+  value       = hcloud_load_balancer.omni_lb.ipv4
+}
+
+output "server_public_ip" {
+  description = "Persistent Primary IPv4 address of the Sidero Omni server (used for WireGuard UDP 50180)"
+  value       = hcloud_primary_ip.omni_ipv4.ip_address
+}
+
+output "endpoint" {
+  description = "Stable Sidero Omni endpoint (custom domain if set, otherwise Load Balancer IPv4)"
+  value       = local.omni_endpoint
 }
 
 output "private_ip" {
@@ -14,8 +24,8 @@ output "private_ip" {
 }
 
 output "web_ui_url" {
-  description = "Web Management Console URL for Sidero Omni"
-  value       = "https://${hcloud_server.omni_server.ipv4_address}"
+  description = "Web Management Console URL for Sidero Omni (served via Load Balancer)"
+  value       = "https://${local.omni_endpoint}"
 }
 
 output "admin_credentials" {
@@ -28,11 +38,11 @@ output "admin_credentials" {
 }
 
 output "join_config_path" {
-  description = "Local path to the extracted Omni SideroLink join config YAML (when omni_auth_provider = 'dex')"
-  value       = var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-join-config.yaml" : ""
+  description = "Local path to the extracted Omni SideroLink join config YAML (when omni_auth_provider = 'dex' and omni_only = false)"
+  value       = !var.omni_only && var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-join-config.yaml" : ""
 }
 
 output "init_token_path" {
-  description = "Local path to the extracted Omni SideroLink init-token (when omni_auth_provider = 'dex')"
-  value       = var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-init-token.txt" : ""
+  description = "Local path to the extracted Omni SideroLink init-token (when omni_auth_provider = 'dex' and omni_only = false)"
+  value       = !var.omni_only && var.omni_auth_provider == "dex" ? "${path.root}/tests/.tmp/omni-${var.cluster_prefix}/omni-init-token.txt" : ""
 }

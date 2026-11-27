@@ -1,6 +1,6 @@
 locals {
-  enable_autoscaler = var.enable_worker_autoscaler && var.worker_autoscaler_provider == "cluster-autoscaler" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
-  enable_karpenter  = var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
+  enable_autoscaler = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "cluster-autoscaler" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
+  enable_karpenter  = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
 
   autoscaler_image = var.k8s_distro == "talos" ? (
     var.talos_image != "" ? var.talos_image : (length(imager_image.talos) > 0 ? imager_image.talos[0].image_id : "")
@@ -61,7 +61,7 @@ resource "null_resource" "worker_autoscaler" {
     environment = {
       K8S_DISTRO         = var.k8s_distro
       CP_IP              = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP              = hcloud_load_balancer.k8s_lb.ipv4
+      LB_IP              = hcloud_load_balancer.k8s_lb[0].ipv4
       HCLOUD_TOKEN_VAL   = var.hcloud_token
       CLUSTER_CONFIG_B64 = base64encode(local.autoscaler_cluster_config)
       CA_IMAGE           = "registry.k8s.io/autoscaling/cluster-autoscaler:${var.cluster_autoscaler_version}"
@@ -359,7 +359,7 @@ module "karpenter_worker" {
   karpenter_version        = var.karpenter_version
   enable_public_ipv4       = !var.enable_nat_gateway
   cp_ip                    = hcloud_server.k8s_server[0].ipv4_address
-  lb_ip                    = hcloud_load_balancer.k8s_lb.ipv4
+  lb_ip                    = hcloud_load_balancer.k8s_lb[0].ipv4
   kubeconfig_raw           = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
   ssh_private_key          = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
   group_metadata           = module.worker.group_metadata

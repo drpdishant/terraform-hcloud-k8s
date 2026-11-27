@@ -1,9 +1,9 @@
 # Bootstrap standalone Talos cluster and retrieve talosconfig/kubeconfig when Omni is disabled
 resource "talos_machine_bootstrap" "this" {
-  count = var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
 
   node                 = hcloud_server.k8s_server[0].ipv4_address
-  endpoint             = hcloud_load_balancer.k8s_lb.ipv4
+  endpoint             = hcloud_load_balancer.k8s_lb[0].ipv4
   client_configuration = module.talos[0].client_configuration
 
   depends_on = [
@@ -13,19 +13,19 @@ resource "talos_machine_bootstrap" "this" {
 }
 
 data "talos_client_configuration" "this" {
-  count = var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
 
   cluster_name         = var.cluster_name
   client_configuration = module.talos[0].client_configuration
-  endpoints            = [hcloud_load_balancer.k8s_lb.ipv4]
+  endpoints            = [hcloud_load_balancer.k8s_lb[0].ipv4]
   nodes                = concat(hcloud_server.k8s_server[*].ipv4_address, [for w in hcloud_server.k8s_worker : w.ipv4_address])
 }
 
 resource "talos_cluster_kubeconfig" "this" {
-  count = var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
 
   node                 = hcloud_server.k8s_server[0].ipv4_address
-  endpoint             = hcloud_load_balancer.k8s_lb.ipv4
+  endpoint             = hcloud_load_balancer.k8s_lb[0].ipv4
   client_configuration = module.talos[0].client_configuration
 
   depends_on = [talos_machine_bootstrap.this]
@@ -33,7 +33,7 @@ resource "talos_cluster_kubeconfig" "this" {
 
 # In-place sequential Talos OS upgrade for control planes and static cloud workers when talos_version/talos_schematic_id changes
 resource "null_resource" "talos_upgrade" {
-  count = var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
 
   triggers = {
     talos_version      = var.talos_version
@@ -46,7 +46,7 @@ resource "null_resource" "talos_upgrade" {
     environment = {
       TALOS_VERSION = var.talos_version
       SCHEMATIC_ID  = var.talos_schematic_id
-      LB_IP         = hcloud_load_balancer.k8s_lb.ipv4
+      LB_IP         = hcloud_load_balancer.k8s_lb[0].ipv4
       NODE_IPS      = join(" ", concat(hcloud_server.k8s_server[*].ipv4_address, [for w in hcloud_server.k8s_worker : (var.enable_nat_gateway ? tolist(w.network)[0].ip : w.ipv4_address)]))
       TALOSCONFIG   = data.talos_client_configuration.this[0].talos_config
     }

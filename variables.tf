@@ -106,6 +106,12 @@ variable "enable_omni" {
   default     = false
 }
 
+variable "omni_only" {
+  description = "Provision only the Sidero Omni management plane (LB, persistent volume, Primary IP, Omni/Dex, network, firewall) without any Kubernetes cluster nodes"
+  type        = bool
+  default     = false
+}
+
 variable "omni_server_type" {
   description = "Hetzner Cloud server type for the Sidero Omni management server"
   type        = string
@@ -145,6 +151,12 @@ variable "omni_auth0_domain" {
 
 variable "omni_auth0_client_id" {
   description = "Auth0 Client ID (required if omni_auth_provider = 'auth0')"
+  type        = string
+  default     = ""
+}
+
+variable "omni_domain" {
+  description = "Optional custom DNS domain pointing to the Omni Load Balancer IP (defaults to LB IPv4 if empty)"
   type        = string
   default     = ""
 }

@@ -1,6 +1,6 @@
 # Optional NAT Gateway Server & Default Egress Route for Private-Only Workers
 resource "hcloud_server" "nat_gw" {
-  count = var.enable_nat_gateway && var.nat_gateway_mode == "dedicated" ? 1 : 0
+  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "dedicated" ? 1 : 0
 
   name         = "${local.cluster_prefix}-nat-gw"
   server_type  = "cx23"
@@ -48,7 +48,7 @@ resource "hcloud_server" "nat_gw" {
 }
 
 resource "hcloud_network_route" "nat_egress" {
-  count = var.enable_nat_gateway ? 1 : 0
+  count = !var.omni_only && var.enable_nat_gateway ? 1 : 0
 
   network_id  = hcloud_network.k8s_net.id
   destination = "0.0.0.0/0"
@@ -62,7 +62,7 @@ resource "hcloud_network_route" "nat_egress" {
 
 # Control Plane NAT Masquerade DaemonSet when nat_gateway_mode = "control_plane"
 resource "null_resource" "control_plane_nat" {
-  count = var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && !(var.k8s_distro == "talos" && var.enable_omni) ? 1 : 0
+  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && !(var.k8s_distro == "talos" && var.enable_omni) ? 1 : 0
 
   triggers = {
     nat_tf_sha   = filesha256("${path.module}/nat_gateway.tf")
@@ -75,7 +75,7 @@ resource "null_resource" "control_plane_nat" {
     environment = {
       K8S_DISTRO     = var.k8s_distro
       CP_IP          = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP          = hcloud_load_balancer.k8s_lb.ipv4
+      LB_IP          = hcloud_load_balancer.k8s_lb[0].ipv4
       NETWORK_CIDR   = var.network_cidr
       KUBECONFIG_RAW = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
       SSH_PRIV_KEY   = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""

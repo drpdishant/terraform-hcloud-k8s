@@ -76,3 +76,15 @@ variable "omni_auth0_client_id" {
   type        = string
   default     = ""
 }
+
+variable "omni_only" {
+  description = "Skip automatic SideroLink init-token extraction (tokens can be created manually from the Omni UI)"
+  type        = bool
+  default     = false
+}
+
+variable "omni_domain" {
+  description = "Optional custom DNS domain pointing to the Omni Load Balancer IP (defaults to LB IPv4 if empty)"
+  type        = string
+  default     = ""
+}

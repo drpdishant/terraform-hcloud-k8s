@@ -22,7 +22,7 @@ locals {
   cluster_prefix         = "${var.cluster_name}-${random_id.cluster_id.hex}"
   k8s_cluster_token      = var.cluster_token != "" ? var.cluster_token : random_password.cluster_token.result
   k8s_db_password        = var.db_password != "" ? var.db_password : random_password.db_password.result
-  use_external_datastore = var.datastore_mode == "external"
+  use_external_datastore = var.datastore_mode == "external" && !var.omni_only
   use_static_ip          = var.server_count == 1 && !local.use_external_datastore
 }
 

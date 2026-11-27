@@ -51,6 +51,22 @@ talos_version = "v1.14.5"
 
 ---
 
+### Omni-Only Mode (`omni_only = true`)
+To deploy **only** the Sidero Omni management plane (Load Balancer, persistent 20GB volume, persistent Primary IP, Omni/Dex containers, network, and firewall) without provisioning any Kubernetes cluster nodes—so clusters can be managed from a separate Terraform stack or manually in the Omni UI—use [`tests/configs/omni-only.tfvars`](../tests/configs/omni-only.tfvars):
+
+```hcl
+cluster_name       = "omni-mgmt"
+location           = "fsn1"
+omni_only          = true
+omni_server_type   = "cx23"
+omni_volume_size   = 20
+omni_auth_provider = "dex"
+omni_admin_email   = "admin@omni.internal"
+# omni_domain      = "omni.example.com"
+```
+
+---
+
 ## 2. Self-Hosted Sidero Omni Management Server (`enable_omni = true`)
 
 Sidero Omni is the centralized management platform for Talos Linux clusters. Setting `enable_omni = true` provisions a dedicated, persistent Omni management server instance with built-in **Dex OIDC** authentication on Hetzner Cloud based on the official [Sidero Labs On-Prem Guide](https://docs.siderolabs.com/omni/self-hosted/run-omni-on-prem).
@@ -67,10 +83,12 @@ omni_admin_email    = "admin@omni.internal" # Initial admin login email
 ```
 
 ### Architecture & Network Ports:
+- **Load Balancer Frontend**: Dedicated `hcloud_load_balancer.omni_lb` (`lb11`) serving all TCP/HTTPS/gRPC ports (`443`, `8090`, `8091`, `8100`, `5556`) over private IP (`use_private_ip = true`), plus optional `omni_domain` custom DNS name.
+- **Persistent Primary IP**: `hcloud_primary_ip.omni_ipv4` (`auto_delete = false`) keeps the WireGuard UDP (`50180/udp`) IP identical across `omni_server` rotations.
 - **Server Instance**: `hcloud_server.omni_server` (`cx23`)
-- **Storage**: 20GB persistent Hetzner Cloud Volume mounted at `/var/lib/omni`
-- **Container Stack**: `ghcr.io/siderolabs/omni:v0.32.0` + `ghcr.io/dexidp/dex:v2.41.1` managed via Docker Compose
-- **Web Console URL**: `https://<OMNI_SERVER_PUBLIC_IP>:443`
+- **Storage & DB Persistence**: 20GB persistent Hetzner Cloud Volume (`hcloud_volume.omni_data_vol`) mounted at `/var/lib/omni` storing Omni SQLite DB (`/var/lib/omni/omni.db`), Dex SQLite DB (`/var/lib/omni/data/dex.db`), and GPG encryption key (`/var/lib/omni/config/omni.asc`) — preserved across `omni_server` rotations.
+- **Container Stack**: `ghcr.io/siderolabs/omni:v1.13.3` + `ghcr.io/dexidp/dex:v2.41.1` managed via Docker Compose
+- **Web Console URL**: `https://<OMNI_LB_IP_OR_DOMAIN>` (remains unchanged on instance rotation)
 - **Network Ports**:
   - `443` TCP (Omni UI and API)
   - `8090` TCP (SideroLink Machine API)
