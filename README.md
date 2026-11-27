@@ -145,6 +145,7 @@ For detailed technical guides, architecture flowcharts, and operational workflow
 - ⚡ **[Talos Linux & Sidero Omni Guide](docs/talos-and-omni.md)** — `hcloud-talos/imager`, `siderolabs/talos` bootstrap, `talosctl` usage, and Sidero Omni management server setup.
 - 🔄 **[Upgrades & Server Replacements](docs/upgrades-and-replacements.md)** — Sequential rolling updates, `create_before_destroy` ordering, and zero-downtime maintenance.
 - 💰 **[Infrastructure Cost Breakdown (Infracost)](docs/infracost.md)** — Estimated monthly cost matrix across all scenarios on Hetzner Cloud.
+- 🧪 **[Test Matrix (Distros & Features)](docs/test-matrix.md)** — Live-tested vs. plan-only/untested distributions, NAT modes, upgrades, and known upstream caveats.
 
 ---
 
