@@ -87,6 +87,20 @@ resource "omni_config_patch" "network" {
   })
 }
 
+resource "omni_config_patch" "kubenode" {
+  count = local.use_omni_provider ? 1 : 0
+
+  name    = "hcloud-kubenode-ip"
+  cluster = omni_cluster.this[0].name
+  data = yamlencode({
+    apiVersion = "v1alpha1"
+    kind       = "KubeNodeConfig"
+    nodeIP = {
+      validSubnets = [var.subnetwork_cidr]
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -126,7 +140,8 @@ resource "omni_cluster_wait" "this" {
   depends_on = [
     omni_machine_set_node.cp,
     omni_machine_set_node.worker,
-    omni_config_patch.network
+    omni_config_patch.network,
+    omni_config_patch.kubenode
   ]
 }
 
