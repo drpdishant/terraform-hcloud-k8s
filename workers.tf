@@ -74,7 +74,7 @@ resource "hcloud_server" "k8s_worker" {
     network_id = hcloud_network.k8s_net.id
   }
 
-  user_data = var.k8s_distro == "talos" && local.is_omni_talos ? (local.use_omni_provider ? data.omni_machine_join_config.worker[each.key].config : (local.use_external_omni ? local.omni_siderolink_user_data : null)) : module.worker.user_data[each.key]
+  user_data = var.k8s_distro == "talos" && local.is_omni_talos ? (local.use_omni_provider ? join("\n---\n", compact([data.omni_machine_join_config.worker[each.key].config, local.omni_trusted_roots_doc])) : (local.use_external_omni ? local.omni_siderolink_user_data : null)) : module.worker.user_data[each.key]
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,

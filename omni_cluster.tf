@@ -1,5 +1,12 @@
 # Declarative Talos cluster creation & machine onboarding via siderolabs/omni provider
 
+data "tls_certificate" "omni" {
+  count = (local.use_omni_provider || local.use_external_omni) && nonsensitive(var.omni_ca_cert == "") && var.omni_insecure_skip_tls_verify && var.omni_endpoint != "" ? 1 : 0
+
+  url          = local.omni_siderolink_base_url
+  verify_chain = false
+}
+
 resource "omni_join_token" "cluster" {
   count = local.use_omni_provider && var.omni_join_token == "" ? 1 : 0
 

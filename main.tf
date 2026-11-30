@@ -11,9 +11,20 @@ locals {
 
   omni_siderolink_base_url = var.omni_endpoint != "" ? (
     startswith(var.omni_endpoint, "https://") || startswith(var.omni_endpoint, "http://")
-    ? trimsuffix(var.omni_endpoint, "/")
+    ? (length(regexall(":\\d+$", trimsuffix(var.omni_endpoint, "/"))) > 0 ? trimsuffix(var.omni_endpoint, "/") : "${trimsuffix(var.omni_endpoint, "/")}:8090")
     : "https://${var.omni_endpoint}:8090"
   ) : ""
+
+  effective_omni_ca_cert = nonsensitive(var.omni_ca_cert != "") ? var.omni_ca_cert : (
+    length(data.tls_certificate.omni) > 0 ? data.tls_certificate.omni[0].certificates[0].cert_pem : ""
+  )
+
+  omni_trusted_roots_doc = local.effective_omni_ca_cert != "" ? yamlencode({
+    apiVersion   = "v1alpha1"
+    kind         = "TrustedRootsConfig"
+    name         = "omni-ca"
+    certificates = local.effective_omni_ca_cert
+  }) : ""
 
   omni_siderolink_user_data = local.use_external_omni ? join("\n---\n", compact([
     yamlencode({
@@ -32,12 +43,7 @@ locals {
       name       = "omni-kmsg"
       url        = "tcp://[fdae:41e4:649b:9303::1]:8092"
     }),
-    var.omni_ca_cert != "" ? yamlencode({
-      apiVersion   = "v1alpha1"
-      kind         = "TrustedRootsConfig"
-      name         = "omni-ca"
-      certificates = var.omni_ca_cert
-    }) : ""
+    local.omni_trusted_roots_doc
   ])) : null
 }
 
@@ -190,7 +196,7 @@ resource "hcloud_server" "k8s_server" {
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
-  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : (local.use_omni_provider ? data.omni_machine_join_config.cp[count.index].config : (local.use_external_omni ? local.omni_siderolink_user_data : (var.enable_omni ? null : module.talos[0].user_data[count.index]))))
+  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : (local.use_omni_provider ? join("\n---\n", compact([data.omni_machine_join_config.cp[count.index].config, local.omni_trusted_roots_doc])) : (local.use_external_omni ? local.omni_siderolink_user_data : (var.enable_omni ? null : module.talos[0].user_data[count.index]))))
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
