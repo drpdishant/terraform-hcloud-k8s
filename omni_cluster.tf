@@ -284,11 +284,11 @@ locals {
     up         = true
     routes = [
       {
-        destination = "0.0.0.0/0"
-        gateway     = cidrhost(var.network_cidr, 1)
+        destination = "${cidrhost(var.network_cidr, 1)}/32"
       },
       {
-        destination = "${cidrhost(var.network_cidr, 1)}/32"
+        destination = "0.0.0.0/0"
+        gateway     = cidrhost(var.network_cidr, 1)
       }
     ]
   }) : ""
