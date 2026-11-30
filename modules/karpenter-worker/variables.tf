@@ -116,3 +116,28 @@ variable "group_user_data" {
   type        = map(string)
   sensitive   = true
 }
+
+variable "omni_cluster_name" {
+  description = "Omni cluster name when deploying Karpenter into an Omni-managed Talos cluster"
+  type        = string
+  default     = ""
+}
+
+variable "omni_endpoint" {
+  description = "Omni API endpoint URL for omnictl kubeconfig"
+  type        = string
+  default     = ""
+}
+
+variable "omni_service_account_key" {
+  description = "Omni service account key for omnictl kubeconfig"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_insecure_skip_tls_verify" {
+  description = "Skip TLS verification for Omni endpoint and Kubernetes proxy"
+  type        = bool
+  default     = false
+}

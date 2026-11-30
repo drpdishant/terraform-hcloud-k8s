@@ -159,6 +159,10 @@ resource "null_resource" "karpenter" {
       HCLOUD_TOKEN_VAL  = var.hcloud_token
       KUBECONFIG_RAW    = var.kubeconfig_raw
       SSH_PRIV_KEY      = var.ssh_private_key
+      OMNI_CLUSTER_NAME = var.omni_cluster_name
+      OMNI_ENDPOINT_URL = var.omni_endpoint
+      OMNI_SA_KEY       = var.omni_service_account_key
+      OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
       CHART_VERSION     = local.helm_chart_version
       HELM_VALUES_B64   = base64encode(local.helm_values_yaml)
       POOLS_YAML_B64    = base64encode(local.node_classes_and_pools_yaml)
@@ -170,7 +174,27 @@ resource "null_resource" "karpenter" {
       trap 'rm -rf "$TMP_DIR"' EXIT
 
       KC="$TMP_DIR/kubeconfig"
-      if [ "$K8S_DISTRO" = "talos" ]; then
+      if [ -n "$OMNI_CLUSTER_NAME" ] && [ -z "$KUBECONFIG_RAW" ]; then
+        if command -v omnictl >/dev/null 2>&1; then
+          OMNICTL=$(command -v omnictl)
+        else
+          ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+          curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$ARCH" -o "$TMP_DIR/omnictl"
+          chmod +x "$TMP_DIR/omnictl"
+          OMNICTL="$TMP_DIR/omnictl"
+        fi
+        OMNI_TLS_FLAG=""
+        if [ "$OMNI_INSECURE" = "true" ]; then
+          OMNI_TLS_FLAG="--insecure-skip-tls-verify"
+        fi
+        OMNI_ENDPOINT="$OMNI_ENDPOINT_URL" OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY" \
+          "$OMNICTL" $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
+        if [ "$OMNI_INSECURE" = "true" ]; then
+          CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
+          kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
+          kubectl --kubeconfig="$KC" config set-cluster "$CLUSTER_CTX" --insecure-skip-tls-verify=true >/dev/null
+        fi
+      elif [ "$K8S_DISTRO" = "talos" ]; then
         printf '%s\n' "$KUBECONFIG_RAW" > "$KC"
       else
         SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
