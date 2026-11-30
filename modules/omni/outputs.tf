@@ -20,7 +20,7 @@ output "endpoint" {
 
 output "private_ip" {
   description = "Private IP address of Sidero Omni Server"
-  value       = tolist(hcloud_server.omni_server.network)[0].ip
+  value       = try(tolist(hcloud_server.omni_server.network)[0].ip, null)
 }
 
 output "web_ui_url" {

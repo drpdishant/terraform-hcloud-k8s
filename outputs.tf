@@ -9,7 +9,7 @@ output "control_plane_servers" {
     for server in hcloud_server.k8s_server : {
       name       = server.name
       public_ip  = server.ipv4_address
-      private_ip = tolist(server.network)[0].ip
+      private_ip = try(tolist(server.network)[0].ip, null)
     }
   ]
 }
@@ -19,7 +19,7 @@ output "datastore_server" {
   value = local.use_external_datastore ? {
     name       = hcloud_server.datastore[0].name
     public_ip  = hcloud_server.datastore[0].ipv4_address
-    private_ip = tolist(hcloud_server.datastore[0].network)[0].ip
+    private_ip = try(tolist(hcloud_server.datastore[0].network)[0].ip, null)
   } : null
 }
 
@@ -90,7 +90,7 @@ output "worker_servers" {
       labels      = module.worker.workers[k].labels
       taints      = module.worker.workers[k].taints
       public_ip   = server.ipv4_address
-      private_ip  = tolist(server.network)[0].ip
+      private_ip  = try(tolist(server.network)[0].ip, null)
     }
   }
 }
@@ -114,12 +114,12 @@ output "nat_gateway" {
       mode       = "dedicated"
       name       = hcloud_server.nat_gw[0].name
       public_ip  = hcloud_server.nat_gw[0].ipv4_address
-      private_ip = tolist(hcloud_server.nat_gw[0].network)[0].ip
+      private_ip = try(tolist(hcloud_server.nat_gw[0].network)[0].ip, null)
       } : {
       mode       = "control_plane"
       name       = hcloud_server.k8s_server[0].name
       public_ip  = hcloud_server.k8s_server[0].ipv4_address
-      private_ip = tolist(hcloud_server.k8s_server[0].network)[0].ip
+      private_ip = try(tolist(hcloud_server.k8s_server[0].network)[0].ip, null)
     }
   ) : null
 }
