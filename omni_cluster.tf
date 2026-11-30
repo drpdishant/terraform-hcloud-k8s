@@ -80,8 +80,10 @@ resource "omni_config_patch" "network" {
   cluster = omni_cluster.this[0].name
   data = yamlencode({
     machine = {
-      nodeIP = {
-        validSubnets = [var.subnetwork_cidr]
+      kubelet = {
+        nodeIP = {
+          validSubnets = [var.subnetwork_cidr]
+        }
       }
     }
     cluster = {
