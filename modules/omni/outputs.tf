@@ -4,8 +4,8 @@ output "server_name" {
 }
 
 output "public_ip" {
-  description = "Stable Load Balancer IPv4 address for Sidero Omni"
-  value       = hcloud_load_balancer.omni_lb.ipv4
+  description = "Stable Floating IPv4 address for Sidero Omni"
+  value       = hcloud_floating_ip.omni_fip.ip_address
 }
 
 output "server_public_ip" {

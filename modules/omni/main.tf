@@ -9,8 +9,7 @@ resource "random_uuid" "omni_account_id" {}
 
 locals {
   admin_password = var.omni_admin_password != "" ? var.omni_admin_password : random_password.omni_admin_password.result
-  omni_endpoint  = var.omni_domain != "" ? var.omni_domain : hcloud_load_balancer.omni_lb.ipv4
-  omni_tcp_ports = var.omni_auth_provider == "dex" ? [443, 8090, 8100, 8443] : [443, 8090, 8100]
+  omni_endpoint  = var.omni_domain != "" ? var.omni_domain : hcloud_floating_ip.omni_fip.ip_address
 }
 
 # Persistent Primary IPv4 for Sidero Omni Server (keeps UDP 50180 SideroLink WireGuard IP stable across rotations)
@@ -21,33 +20,11 @@ resource "hcloud_primary_ip" "omni_ipv4" {
   auto_delete = false
 }
 
-# Dedicated Hetzner Cloud Load Balancer for Sidero Omni TCP/HTTPS/gRPC Endpoints
-resource "hcloud_load_balancer" "omni_lb" {
-  name               = "${var.cluster_prefix}-omni-lb"
-  load_balancer_type = "lb11"
-  location           = var.location
-}
-
-resource "hcloud_load_balancer_network" "omni_lb_net" {
-  load_balancer_id = hcloud_load_balancer.omni_lb.id
-  network_id       = var.network_id
-}
-
-resource "hcloud_load_balancer_service" "omni_lb_services" {
-  for_each = toset([for p in local.omni_tcp_ports : tostring(p)])
-
-  load_balancer_id = hcloud_load_balancer.omni_lb.id
-  protocol         = "tcp"
-  listen_port      = tonumber(each.value)
-  destination_port = tonumber(each.value)
-
-  health_check {
-    protocol = "tcp"
-    port     = tonumber(each.value)
-    interval = 10
-    timeout  = 5
-    retries  = 3
-  }
+# Persistent Floating IPv4 for Sidero Omni TCP/HTTPS/gRPC Endpoints (replaces Load Balancer)
+resource "hcloud_floating_ip" "omni_fip" {
+  name          = "${var.cluster_prefix}-omni-fip"
+  type          = "ipv4"
+  home_location = var.location
 }
 
 # Generate TLS Private Key & Self-Signed Certificate for Sidero Omni & Dex HTTPS
@@ -65,7 +42,7 @@ resource "tls_self_signed_cert" "omni_tls" {
   }
 
   ip_addresses = [
-    hcloud_load_balancer.omni_lb.ipv4,
+    hcloud_floating_ip.omni_fip.ip_address,
     hcloud_primary_ip.omni_ipv4.ip_address,
     "127.0.0.1"
   ]
@@ -133,7 +110,7 @@ resource "hcloud_server" "omni_server" {
     cluster_prefix       = var.cluster_prefix
     subnet_cidr          = var.subnetwork_cidr
     omni_endpoint        = local.omni_endpoint
-    omni_lb_ip           = hcloud_load_balancer.omni_lb.ipv4
+    omni_lb_ip           = hcloud_floating_ip.omni_fip.ip_address
     omni_primary_ip      = hcloud_primary_ip.omni_ipv4.ip_address
     omni_domain          = var.omni_domain
     tls_cert_pem         = tls_self_signed_cert.omni_tls.cert_pem
@@ -151,16 +128,9 @@ resource "hcloud_server" "omni_server" {
   }
 }
 
-resource "hcloud_load_balancer_target" "omni_lb_target" {
-  type             = "server"
-  load_balancer_id = hcloud_load_balancer.omni_lb.id
-  server_id        = hcloud_server.omni_server.id
-  use_private_ip   = true
-
-  depends_on = [
-    hcloud_load_balancer_network.omni_lb_net,
-    hcloud_load_balancer_service.omni_lb_services
-  ]
+resource "hcloud_floating_ip_assignment" "omni_fip_assign" {
+  floating_ip_id = hcloud_floating_ip.omni_fip.id
+  server_id      = hcloud_server.omni_server.id
 }
 
 resource "hcloud_volume_attachment" "omni_data_vol_attach" {
@@ -169,7 +139,7 @@ resource "hcloud_volume_attachment" "omni_data_vol_attach" {
   automount = false
 }
 
-# Extract SideroLink init-token & join config from Omni via Load Balancer endpoint
+# Extract SideroLink init-token & join config from Omni via Floating IP endpoint
 resource "null_resource" "omni_init_token" {
   count = !var.omni_only && var.omni_auth_provider == "dex" ? 1 : 0
 
@@ -183,7 +153,7 @@ resource "null_resource" "omni_init_token" {
     command = "${path.module}/scripts/fetch-init-token.sh"
     environment = {
       OMNI_IP             = local.omni_endpoint
-      OMNI_LB_IP          = hcloud_load_balancer.omni_lb.ipv4
+      OMNI_LB_IP          = hcloud_floating_ip.omni_fip.ip_address
       OMNI_ADMIN_EMAIL    = var.omni_admin_email
       OMNI_ADMIN_PASSWORD = local.admin_password
       OUT_DIR             = "${path.root}/tests/.tmp/omni-${var.cluster_prefix}"
@@ -193,6 +163,6 @@ resource "null_resource" "omni_init_token" {
   depends_on = [
     hcloud_server.omni_server,
     hcloud_volume_attachment.omni_data_vol_attach,
-    hcloud_load_balancer_target.omni_lb_target
+    hcloud_floating_ip_assignment.omni_fip_assign
   ]
 }

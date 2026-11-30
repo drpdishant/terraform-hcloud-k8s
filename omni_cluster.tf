@@ -101,6 +101,23 @@ resource "omni_config_patch" "kubenode" {
   })
 }
 
+resource "omni_config_patch" "etcd" {
+  count = local.use_omni_provider ? 1 : 0
+
+  name    = "hcloud-etcd-subnet"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = omni_machine_set.controlplane[0].id
+  }
+  data = yamlencode({
+    cluster = {
+      etcd = {
+        advertisedSubnets = [var.subnetwork_cidr]
+      }
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -141,7 +158,8 @@ resource "omni_cluster_wait" "this" {
     omni_machine_set_node.cp,
     omni_machine_set_node.worker,
     omni_config_patch.network,
-    omni_config_patch.kubenode
+    omni_config_patch.kubenode,
+    omni_config_patch.etcd
   ]
 }
 

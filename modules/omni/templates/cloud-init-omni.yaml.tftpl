@@ -138,6 +138,18 @@ runcmd:
     #!/usr/bin/env bash
     set -eu
     echo "Initializing Sidero Omni Management Server..."
+
+    # Configure Hetzner Floating IPv4 alias on eth0
+    cat <<FIP_EOF > /etc/netplan/60-floating-ip.yaml
+    network:
+      version: 2
+      ethernets:
+        eth0:
+          addresses:
+            - ${omni_lb_ip}/32
+    FIP_EOF
+    chmod 600 /etc/netplan/60-floating-ip.yaml
+    netplan apply || true
     
     # Wait for apt/dpkg locks to clear
     export DEBIAN_FRONTEND=noninteractive
