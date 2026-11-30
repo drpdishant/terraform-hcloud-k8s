@@ -287,8 +287,7 @@ locals {
         destination = "${cidrhost(var.network_cidr, 1)}/32"
       },
       {
-        destination = "0.0.0.0/0"
-        gateway     = cidrhost(var.network_cidr, 1)
+        gateway = cidrhost(var.network_cidr, 1)
       }
     ]
   }) : ""
