@@ -172,23 +172,36 @@ resource "null_resource" "karpenter" {
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
+      export PATH="$TMP_DIR:$PATH"
+
+      ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+      if ! command -v kubectl >/dev/null 2>&1; then
+        KUBECTL_VER=$(curl -sfL https://dl.k8s.io/release/stable.txt)
+        curl -sfL "https://dl.k8s.io/release/$${KUBECTL_VER}/bin/linux/$${ARCH}/kubectl" -o "$TMP_DIR/kubectl"
+        chmod +x "$TMP_DIR/kubectl"
+      fi
+      if ! command -v helm >/dev/null 2>&1; then
+        curl -sfL "https://get.helm.sh/helm-v3.17.1-linux-$${ARCH}.tar.gz" | tar -xz -C "$TMP_DIR"
+        mv "$TMP_DIR/linux-$${ARCH}/helm" "$TMP_DIR/helm"
+        chmod +x "$TMP_DIR/helm"
+      fi
+      if ! command -v jq >/dev/null 2>&1; then
+        curl -sfL "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-$${ARCH}" -o "$TMP_DIR/jq"
+        chmod +x "$TMP_DIR/jq"
+      fi
 
       KC="$TMP_DIR/kubeconfig"
       if [ -n "$OMNI_CLUSTER_NAME" ] && [ -z "$KUBECONFIG_RAW" ]; then
-        if command -v omnictl >/dev/null 2>&1; then
-          OMNICTL=$(command -v omnictl)
-        else
-          ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-          curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$ARCH" -o "$TMP_DIR/omnictl"
+        if ! command -v omnictl >/dev/null 2>&1; then
+          curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$${ARCH}" -o "$TMP_DIR/omnictl"
           chmod +x "$TMP_DIR/omnictl"
-          OMNICTL="$TMP_DIR/omnictl"
         fi
         OMNI_TLS_FLAG=""
         if [ "$OMNI_INSECURE" = "true" ]; then
           OMNI_TLS_FLAG="--insecure-skip-tls-verify"
         fi
         OMNI_ENDPOINT="$OMNI_ENDPOINT_URL" OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY" \
-          "$OMNICTL" $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
+          omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
         if [ "$OMNI_INSECURE" = "true" ]; then
           CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
           kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
