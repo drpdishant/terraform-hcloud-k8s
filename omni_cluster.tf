@@ -277,32 +277,21 @@ resource "null_resource" "omni_hcloud_addons" {
 locals {
   enable_omni_karpenter = local.use_omni_provider && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0
 
-  omni_worker_nat_route_patch = var.enable_nat_gateway ? {
-    machine = {
-      network = {
-        interfaces = [
-          {
-            interface = "eth0"
-            dhcp      = true
-            routes = [
-              {
-                network = "0.0.0.0/0"
-                gateway = cidrhost(var.network_cidr, 1)
-              },
-              {
-                network = "${cidrhost(var.network_cidr, 1)}/32"
-              }
-            ]
-          }
-        ]
+  omni_worker_nat_route_doc = var.enable_nat_gateway ? yamlencode({
+    apiVersion = "v1alpha1"
+    kind       = "LinkConfig"
+    name       = "eth0"
+    up         = true
+    routes = [
+      {
+        destination = "0.0.0.0/0"
+        gateway     = cidrhost(var.network_cidr, 1)
+      },
+      {
+        destination = "${cidrhost(var.network_cidr, 1)}/32"
       }
-    }
-  } : null
-
-  omni_worker_nat_route_doc = var.enable_nat_gateway ? yamlencode(merge(
-    { version = "v1alpha1" },
-    local.omni_worker_nat_route_patch
-  )) : ""
+    ]
+  }) : ""
 
   omni_karpenter_user_data = {
     for group_name, _ in var.worker_groups : group_name => join("\n---\n", compact([
@@ -360,5 +349,5 @@ resource "omni_config_patch" "karpenter_nat_route" {
   selector = {
     machine_set = omni_machine_set.karpenter[each.key].id
   }
-  data = yamlencode(local.omni_worker_nat_route_patch)
+  data = local.omni_worker_nat_route_doc
 }
