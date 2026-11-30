@@ -3,7 +3,7 @@
 data "tls_certificate" "omni" {
   count = (local.use_omni_provider || local.use_external_omni) && nonsensitive(var.omni_ca_cert == "") && var.omni_insecure_skip_tls_verify && var.omni_endpoint != "" ? 1 : 0
 
-  url          = local.omni_siderolink_base_url
+  url          = replace(local.omni_siderolink_base_url, "/^https?:\\/\\//", "tls://")
   verify_chain = false
 }
 
