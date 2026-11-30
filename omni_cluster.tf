@@ -246,9 +246,9 @@ data "omni_machine_join_config" "karpenter" {
   token_id        = nonsensitive(var.omni_join_token != "") ? var.omni_join_token : omni_join_token.cluster[0].id
   use_grpc_tunnel = var.omni_use_grpc_tunnel
   machine_labels = merge(each.value.labels, {
-    cluster           = var.cluster_name
-    role              = "worker"
-    "karpenter-group" = each.key
+    cluster          = var.cluster_name
+    role             = "worker"
+    "karpenter-pool" = "${local.cluster_prefix}-${each.key}"
   })
 }
 
@@ -257,8 +257,7 @@ resource "omni_machine_class" "karpenter" {
 
   name = substr("${local.cluster_prefix}-${each.key}", 0, 63)
   match_labels = [
-    "cluster = ${var.cluster_name}",
-    "karpenter-group = ${each.key}"
+    "karpenter-pool = ${local.cluster_prefix}-${each.key}"
   ]
 }
 
@@ -273,4 +272,9 @@ resource "omni_machine_set" "karpenter" {
     name            = omni_machine_class.karpenter[each.key].name
     allocation_type = "Unlimited"
   }
+
+  depends_on = [
+    omni_machine_set_node.cp,
+    omni_machine_set_node.worker
+  ]
 }
