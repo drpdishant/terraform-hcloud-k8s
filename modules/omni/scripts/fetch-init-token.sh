@@ -29,13 +29,13 @@ export OMNICTL_BIN
 
 CURL_RESOLVE=()
 if [ "$OMNI_IP" != "$OMNI_CONNECT_IP" ]; then
-  CURL_RESOLVE=(--resolve "${OMNI_IP}:443:${OMNI_CONNECT_IP}" --resolve "${OMNI_IP}:5556:${OMNI_CONNECT_IP}")
+  CURL_RESOLVE=(--resolve "${OMNI_IP}:443:${OMNI_CONNECT_IP}" --resolve "${OMNI_IP}:8443:${OMNI_CONNECT_IP}")
 fi
 
-echo "Waiting for Sidero Omni (${OMNI_IP}:443 via ${OMNI_CONNECT_IP}) and Dex (${OMNI_IP}:5556) to be ready..."
+echo "Waiting for Sidero Omni (${OMNI_IP}:443 via ${OMNI_CONNECT_IP}) and Dex (${OMNI_IP}:8443) to be ready..."
 for i in $(seq 1 72); do
   if curl -sk "${CURL_RESOLVE[@]}" -o /dev/null --max-time 3 "https://${OMNI_IP}:443" && \
-     curl -sk "${CURL_RESOLVE[@]}" -o /dev/null --max-time 3 "https://${OMNI_IP}:5556/.well-known/openid-configuration"; then
+     curl -sk "${CURL_RESOLVE[@]}" -o /dev/null --max-time 3 "https://${OMNI_IP}:8443/.well-known/openid-configuration"; then
     break
   fi
   if [ "$i" -eq 72 ]; then
@@ -103,7 +103,7 @@ with open(ca_path, "w") as f:
 
 # 2. Discover Dex OIDC endpoints and get id_token via Authorization Code + PKCE
 oidc_cfg = json.loads(
-    opener.open(f"https://{omni_ip}:5556/.well-known/openid-configuration", timeout=15)
+    opener.open(f"https://{omni_ip}:8443/.well-known/openid-configuration", timeout=15)
     .read()
     .decode("utf-8")
 )

@@ -130,11 +130,11 @@ resource "hcloud_firewall" "k8s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
-  # Dex OIDC Identity Provider (Port 5556)
+  # Dex OIDC Identity Provider (Port 8443 - Cloudflare-compatible HTTPS port)
   rule {
     direction  = "in"
     protocol   = "tcp"
-    port       = "5556"
+    port       = "8443"
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 

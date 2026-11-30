@@ -83,7 +83,7 @@ omni_admin_email    = "admin@omni.internal" # Initial admin login email
 ```
 
 ### Architecture & Network Ports:
-- **Load Balancer Frontend**: Dedicated `hcloud_load_balancer.omni_lb` (`lb11`) serving all TCP/HTTPS/gRPC ports (`443`, `8090`, `8091`, `8100`, `5556`) over private IP (`use_private_ip = true`), plus optional `omni_domain` custom DNS name.
+- **Load Balancer Frontend**: Dedicated `hcloud_load_balancer.omni_lb` (`lb11`) serving all TCP/HTTPS/gRPC ports (`443`, `8090`, `8091`, `8100`, `8443`) over private IP (`use_private_ip = true`), plus optional `omni_domain` custom DNS name.
 - **Persistent Primary IP**: `hcloud_primary_ip.omni_ipv4` (`auto_delete = false`) keeps the WireGuard UDP (`50180/udp`) IP identical across `omni_server` rotations.
 - **Server Instance**: `hcloud_server.omni_server` (`cx23`)
 - **Storage & DB Persistence**: 20GB persistent Hetzner Cloud Volume (`hcloud_volume.omni_data_vol`) mounted at `/var/lib/omni` storing Omni SQLite DB (`/var/lib/omni/omni.db`), Dex SQLite DB (`/var/lib/omni/data/dex.db`), and GPG encryption key (`/var/lib/omni/config/omni.asc`) — preserved across `omni_server` rotations.
@@ -94,7 +94,7 @@ omni_admin_email    = "admin@omni.internal" # Initial admin login email
   - `8090` TCP (SideroLink Machine API)
   - `8091` TCP (Event Sink)
   - `8100` TCP (Kubernetes Proxy)
-  - `5556` TCP (Dex OIDC Identity Provider)
+  - `8443` TCP (Dex OIDC Identity Provider)
   - `50180` UDP (WireGuard SideroLink Tunnel)
 
 ### Sidero Omni Setup & Access:
@@ -126,7 +126,7 @@ config:
     padding: 10
 ---
 flowchart TD
-    Admin["Admin (Omni UI / omnictl / kubectl)"] -->|"HTTPS :443 / :5556 / :8100"| OmniLB["Hetzner LB (omni_lb)\nStable Endpoint"]
+    Admin["Admin (Omni UI / omnictl / kubectl)"] -->|"HTTPS :443 / :8443 / :8100"| OmniLB["Hetzner LB (omni_lb)\nStable Endpoint"]
     OmniLB -->|"Private IP"| OmniVM["Omni Server + 20GB Volume\n(omni.db + dex.db + omni.asc)"]
 
     subgraph CloudNet["Hetzner Private Network (10.0.0.0/16)"]

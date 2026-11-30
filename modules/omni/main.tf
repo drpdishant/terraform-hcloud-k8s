@@ -10,7 +10,7 @@ resource "random_uuid" "omni_account_id" {}
 locals {
   admin_password = var.omni_admin_password != "" ? var.omni_admin_password : random_password.omni_admin_password.result
   omni_endpoint  = var.omni_domain != "" ? var.omni_domain : hcloud_load_balancer.omni_lb.ipv4
-  omni_tcp_ports = var.omni_auth_provider == "dex" ? [443, 8090, 8100, 5556] : [443, 8090, 8100]
+  omni_tcp_ports = var.omni_auth_provider == "dex" ? [443, 8090, 8100, 8443] : [443, 8090, 8100]
 }
 
 # Persistent Primary IPv4 for Sidero Omni Server (keeps UDP 50180 SideroLink WireGuard IP stable across rotations)
