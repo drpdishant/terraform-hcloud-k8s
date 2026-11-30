@@ -161,6 +161,12 @@ variable "omni_domain" {
   default     = ""
 }
 
+variable "letsencrypt_email" {
+  description = "Email address for Let's Encrypt ACME registration via Caddy when omni_domain is set"
+  type        = string
+  default     = ""
+}
+
 variable "omni_endpoint" {
   description = "Existing Sidero Omni SideroLink endpoint IP/hostname or URL (e.g., 'https://<OMNI_LB_IP>:8090' or '<OMNI_LB_IP>') when joining an external Omni control plane"
   type        = string

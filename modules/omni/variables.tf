@@ -88,3 +88,9 @@ variable "omni_domain" {
   type        = string
   default     = ""
 }
+
+variable "letsencrypt_email" {
+  description = "Email address for Let's Encrypt ACME registration via Caddy (falls back to omni_admin_email if non-.internal)"
+  type        = string
+  default     = ""
+}

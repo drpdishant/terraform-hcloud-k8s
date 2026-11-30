@@ -113,6 +113,7 @@ resource "hcloud_server" "omni_server" {
     omni_lb_ip           = hcloud_floating_ip.omni_fip.ip_address
     omni_primary_ip      = hcloud_primary_ip.omni_ipv4.ip_address
     omni_domain          = var.omni_domain
+    letsencrypt_email    = var.letsencrypt_email
     tls_cert_pem         = tls_self_signed_cert.omni_tls.cert_pem
     tls_key_pem          = tls_private_key.omni_tls.private_key_pem
     gpg_key_pem          = tls_private_key.omni_gpg.private_key_pem

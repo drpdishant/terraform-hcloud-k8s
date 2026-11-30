@@ -63,9 +63,9 @@ write_files:
   - path: /etc/omni-init/Caddyfile
     permissions: '0644'
     content: |
-%{ if !endswith(omni_admin_email, ".internal") ~}
+%{ if letsencrypt_email != "" || !endswith(omni_admin_email, ".internal") ~}
       {
-        email ${omni_admin_email}
+        email ${letsencrypt_email != "" ? letsencrypt_email : omni_admin_email}
       }
 %{ endif ~}
       ${omni_domain}:443 {

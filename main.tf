@@ -153,6 +153,7 @@ module "omni" {
   omni_auth0_client_id = var.omni_auth0_client_id
   omni_only            = var.omni_only
   omni_domain          = var.omni_domain
+  letsencrypt_email    = var.letsencrypt_email
 
   depends_on = [hcloud_network_subnet.k8s_subnet]
 }
