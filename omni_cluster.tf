@@ -74,29 +74,14 @@ resource "omni_cluster" "this" {
 }
 
 resource "omni_config_patch" "network" {
-  count = local.use_omni_provider ? 1 : 0
+  count = local.use_omni_provider && var.enable_hcloud_ccm ? 1 : 0
 
-  name    = "hcloud-network-cni"
+  name    = "hcloud-ccm"
   cluster = omni_cluster.this[0].name
   data = yamlencode({
-    machine = {
-      kubelet = {
-        nodeIP = {
-          validSubnets = [var.subnetwork_cidr]
-        }
-      }
-    }
     cluster = {
       externalCloudProvider = {
-        enabled = var.enable_hcloud_ccm
-      }
-      network = {
-        cni = {
-          name = "none"
-        }
-      }
-      proxy = {
-        disabled = true
+        enabled = true
       }
     }
   })
