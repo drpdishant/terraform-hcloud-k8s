@@ -6,16 +6,16 @@ This document provides estimated monthly cost breakdowns, component pricing refe
 
 ## Estimated Monthly Cost Summary
 
-*Prices based on Hetzner Cloud EU locations (`nbg1` / `fsn1`) standard rates (`cx23` @ €3.85/mo, `lb11` @ €5.35/mo, Volumes @ €0.048/GB/mo).*
+*Prices based on Hetzner Cloud EU locations (`nbg1` / `fsn1`) standard rates (`cx23` @ €3.85/mo, `lb11` @ €5.35/mo, Volumes @ €0.048/GB/mo). AWS EKS reference uses `us-east-1` on-demand rates (EKS control plane @ $73.00/mo, `t3.medium` @ $30.37/mo, `gp3` @ $0.08/GB/mo, NLB base @ $16.43/mo; excludes NAT Gateway & egress).*
 
-| Scenario | Server Nodes | Load Balancer | Volumes | Private Net & FW | Estimated Total Monthly Cost |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| **Scenario 1: Single-Node K3s/Talos Embedded** (`k3s`/`talos`, `server_count=1`, `embedded`) | 1x `cx23` (€3.85) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | **€0.00** | **~€9.68 / month**<br>*(approx. $10.60/mo)* |
-| **Scenario 2: Multi-Node RKE2/Talos Production HA** (`rke2`/`talos`, `server_count=3`, `embedded`) | 3x `cx23` (€11.55) | 1x `lb11` (€5.35) | 3x 10GB (€1.44) | **€0.00** | **~€18.34 / month**<br>*(approx. $20.10/mo)* |
-| **Scenario 3: Multi-Node HA External DB** (`k3s`/`rke2`, `server_count=3`, `external`) | 3x `cx23` CP +<br>1x `cx23` DB (€15.40) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | **€0.00** | **~€21.23 / month**<br>*(approx. $23.30/mo)* |
-| **Scenario 4: Talos Linux + Sidero Omni Platform** (`talos`, `server_count=3`, `enable_omni=true`) | 3x `cx23` CP +<br>1x `cx23` Omni (€15.40) | 1x `lb11` (€5.35) | 3x 10GB +<br>1x 20GB (€2.40) | **€0.00** | **~€23.15 / month**<br>*(approx. $25.40/mo)* |
-| **Scenario 5: Talos HA + Autoscaling Workers** (`talos`, `server_count=3`, `worker_groups`: 2x `cx23` baseline, `cluster-autoscaler` / `karpenter`) | 3x `cx23` CP +<br>2x `cx23` Workers (€19.25) | 1x `lb11` (€5.35) | 3x 10GB CP +<br>1x 10GB Worker (€1.92) | **€0.00** | **~€26.52 / month** baseline<br>*(+€3.85/mo per autoscaled `cx23`)* |
-| **Scenario 6: Hybrid Cloud + Hetzner Robot GPU (vLLM)** (`talos`, 3x `cx23` CP + 1x `cx23` general + vSwitch + Robot GPU) | 4x `cx23` Cloud (€15.40) +<br>Robot GPU *(separate)* | 1x `lb11` (€5.35) | 4x 10GB (€1.92) | **€0.00** *(incl. vSwitch)* | **~€22.67 / month** Cloud<br>*(+ Hetzner Robot GPU server)* |
+| Scenario | Server Nodes | Load Balancer | Volumes | Private Net & FW | Estimated Total Monthly Cost | Equivalent AWS EKS Cost (Ref.) |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: |
+| **Scenario 1: Single-Node K3s/Talos Embedded** (`k3s`/`talos`, `server_count=1`, `embedded`) | 1x `cx23` (€3.85) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | **€0.00** | **~€9.68 / month**<br>*(approx. $10.60/mo)* | **~$120.60 / month**<br>*(EKS CP + 1x `t3.medium` + NLB)* |
+| **Scenario 2: Multi-Node RKE2/Talos Production HA** (`rke2`/`talos`, `server_count=3`, `embedded`) | 3x `cx23` (€11.55) | 1x `lb11` (€5.35) | 3x 10GB (€1.44) | **€0.00** | **~€18.34 / month**<br>*(approx. $20.10/mo)* | **~$182.94 / month**<br>*(EKS CP + 3x `t3.medium` + NLB)* |
+| **Scenario 3: Multi-Node HA External DB** (`k3s`/`rke2`, `server_count=3`, `external`) | 3x `cx23` CP +<br>1x `cx23` DB (€15.40) | 1x `lb11` (€5.35) | 1x 10GB (€0.48) | **€0.00** | **~€21.23 / month**<br>*(approx. $23.30/mo)* | **~$232.58 / month**<br>*(EKS CP + 3x `t3.medium` + RDS `db.t3.medium` + NLB)* |
+| **Scenario 4: Talos Linux + Sidero Omni Platform** (`talos`, `server_count=3`, `enable_omni=true`) | 3x `cx23` CP +<br>1x `cx23` Omni (€15.40) | 1x `lb11` (€5.35) | 3x 10GB +<br>1x 20GB (€2.40) | **€0.00** | **~€23.15 / month**<br>*(approx. $25.40/mo)* | **~$214.91 / month**<br>*(EKS CP + 4x `t3.medium` + NLB)* |
+| **Scenario 5: Talos HA + Autoscaling Workers** (`talos`, `server_count=3`, `worker_groups`: 2x `cx23` baseline, `cluster-autoscaler` / `karpenter`) | 3x `cx23` CP +<br>2x `cx23` Workers (€19.25) | 1x `lb11` (€5.35) | 3x 10GB CP +<br>1x 10GB Worker (€1.92) | **€0.00** | **~€26.52 / month** baseline<br>*(+€3.85/mo per autoscaled `cx23`)* | **~$151.77 / month** baseline<br>*(EKS CP + 2x `t3.medium` + NLB; +$30.37/mo per `t3.medium`)* |
+| **Scenario 6: Hybrid Cloud + Hetzner Robot GPU (vLLM)** (`talos`, 3x `cx23` CP + 1x `cx23` general + vSwitch + Robot GPU) | 4x `cx23` Cloud (€15.40) +<br>Robot GPU *(separate)* | 1x `lb11` (€5.35) | 4x 10GB (€1.92) | **€0.00** *(incl. vSwitch)* | **~€22.67 / month** Cloud<br>*(+ Hetzner Robot GPU server)* | **~$120.60 / month** base<br>*(+ EC2 GPU e.g. `g5.xlarge` ~$734/mo)* |
 
 ---
 
@@ -34,6 +34,7 @@ This document provides estimated monthly cost breakdowns, component pricing refe
 | Criteria | Scenario 1: Single-Node Embedded | Scenario 2: Multi-Node HA Embedded etcd | Scenario 3: Multi-Node External PostgreSQL | Scenario 4: Talos + Sidero Omni Platform | Scenario 5: Talos HA + Autoscaling Workers | Scenario 6: Hybrid Cloud + Robot GPU (vLLM) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Monthly Cost** | 🟢 **Lowest (~€9.68)** | 🟡 **Moderate (~€18.34)** | 🟠 **Higher (~€21.23)** | 🟠 **Higher (~€23.15)** | 🟡 **Elastic (~€26.52+)** | 🔴 **Cloud ~€22.67 + Robot GPU** |
+| **AWS EKS Equivalent (Ref.)** | **~$120.60/mo** | **~$182.94/mo** | **~$232.58/mo** | **~$214.91/mo** | **~$151.77+/mo** | **~$120.60/mo + EC2 GPU** |
 | **High Availability (HA)** | ❌ None (Single Point of Failure) | ✅ 100% HA (1-node fault tolerance) | ✅ 100% HA (Stateless CP) | ✅ 100% HA (Quorum + Omni) | ✅ 100% HA + Elastic Workers | ✅ 100% HA + Dedicated GPU |
 | **Rolling Update SLA** | ⚠️ Brief API Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime | ⚡ Zero Downtime |
 | **Security Architecture** | 🟡 Standard Linux (SSH/Bash) | 🟢 CIS Benchmark (RKE2) | 🟡 Standard Linux | 🟢 Immutable OS (No SSH/Bash) | 🟢 Immutable OS + Cilium eBPF | 🟢 Immutable OS + vSwitch Isolation |
