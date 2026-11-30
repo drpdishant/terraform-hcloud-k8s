@@ -301,3 +301,54 @@ To let Karpenter autoscale Hetzner Cloud workers into the Omni-managed cluster:
    talosctl apply-config --insecure --nodes <ROBOT_PUBLIC_IP> --endpoints <ROBOT_PUBLIC_IP> --file robot-register.yaml
    ```
 4. The Robot server appears in Omni **Machines**; assign it to your cluster's GPU worker MachineSet in Omni (or via `omnictl cluster template sync`) and deploy the NVIDIA Device Plugin as described in [Hetzner Robot GPU Onboarding](hetzner-robot-gpu-talos.md).
+
+---
+
+## 4. Joining & Creating a Talos Cluster on an Existing Omni Control Plane
+
+When an Omni management plane is already running (e.g., deployed separately with `omni_only = true`), this module supports two modes to provision Talos nodes and attach them to that existing Omni instance:
+
+### Option A: Full Declarative Cluster Creation (`siderolabs/omni` Provider)
+
+Provide `omni_endpoint` and `omni_service_account_key` (generated via `omnictl serviceaccount create terraform`). The module will:
+1. Create an `omni_join_token` (or reuse `omni_join_token` if provided) and fetch per-node SideroLink `user_data` via `data.omni_machine_join_config`.
+2. Provision the Hetzner Cloud control plane and static worker VMs with those join configs.
+3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply the Hetzner/Cilium `omni_config_patch`, assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
+
+```hcl
+module "k8s_cluster" {
+  source = "git@gitlab.com:drpdishant/terraform-hcloud-k8s.git"
+
+  cluster_name = "ortum-prod"
+  hcloud_token = var.hcloud_token
+  location     = "fsn1"
+  k8s_distro   = "talos"
+  server_count = 3
+  talos_version = "v1.14.5"
+  k8s_version   = "v1.36.2"
+
+  omni_endpoint            = "https://omni.example.com"
+  omni_service_account_key = var.omni_service_account_key
+  omni_use_grpc_tunnel     = false # Set true if SideroLink UDP 50180 is blocked (e.g., behind proxy)
+}
+```
+
+### Option B: Token-Only Machine Registration (`omni_join_token`)
+
+If you prefer to create the cluster manually in the Omni UI/CLI and only want Terraform to boot Hetzner VMs registered to Omni, omit `omni_service_account_key` and pass `omni_endpoint` + `omni_join_token` (and optional `omni_ca_cert` for self-signed Omni servers):
+
+```hcl
+module "k8s_cluster" {
+  source = "git@gitlab.com:drpdishant/terraform-hcloud-k8s.git"
+
+  cluster_name = "ortum-prod"
+  hcloud_token = var.hcloud_token
+  location     = "fsn1"
+  k8s_distro   = "talos"
+  server_count = 3
+
+  omni_endpoint   = "https://<OMNI_LB_PUBLIC_IP>:8090"
+  omni_join_token = var.omni_join_token
+  omni_ca_cert    = var.omni_ca_cert # Optional PEM CA cert
+}
+```

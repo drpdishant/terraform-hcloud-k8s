@@ -35,8 +35,8 @@ module "worker" {
   cluster_name     = var.cluster_name
   cluster_token    = local.k8s_cluster_token
   load_balancer_ip = var.omni_only ? "" : hcloud_load_balancer.k8s_lb[0].ipv4
-  enable_omni      = var.enable_omni
-  omni_ip          = var.enable_omni || var.omni_only ? module.omni[0].public_ip : ""
+  enable_omni      = local.is_omni_talos
+  omni_ip          = var.enable_omni || var.omni_only ? module.omni[0].public_ip : var.omni_endpoint
   worker_groups    = var.omni_only ? {} : var.worker_groups
   worker_volume_ids = {
     for k, v in hcloud_volume.worker_vol : k => v.id
@@ -74,7 +74,7 @@ resource "hcloud_server" "k8s_worker" {
     network_id = hcloud_network.k8s_net.id
   }
 
-  user_data = var.k8s_distro == "talos" && var.enable_omni ? null : module.worker.user_data[each.key]
+  user_data = var.k8s_distro == "talos" && local.is_omni_talos ? (local.use_omni_provider ? data.omni_machine_join_config.worker[each.key].config : (local.use_external_omni ? local.omni_siderolink_user_data : null)) : module.worker.user_data[each.key]
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,

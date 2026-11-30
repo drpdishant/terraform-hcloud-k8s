@@ -39,6 +39,10 @@ terraform {
       source  = "kirchdev/hetznerrobot"
       version = "~> 0.1"
     }
+    omni = {
+      source  = "siderolabs/omni"
+      version = "~> 0.1.0"
+    }
   }
 }
 
@@ -53,4 +57,10 @@ provider "imager" {
 provider "hetznerrobot" {
   username = var.enable_robot_workers ? (var.robot_username != "" ? var.robot_username : null) : "unused"
   password = var.enable_robot_workers ? (var.robot_password != "" ? var.robot_password : null) : "unused"
+}
+
+provider "omni" {
+  endpoint                 = local.use_omni_provider && var.omni_endpoint != "" ? local.omni_provider_endpoint : "https://unused.invalid"
+  service_account_key      = local.use_omni_provider ? var.omni_service_account_key : "unused"
+  insecure_skip_tls_verify = var.omni_insecure_skip_tls_verify
 }

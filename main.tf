@@ -1,3 +1,46 @@
+locals {
+  use_omni_provider = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni && nonsensitive(var.omni_service_account_key != "")
+  use_external_omni = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni && !local.use_omni_provider && nonsensitive(var.omni_join_token != "")
+  is_omni_talos     = var.k8s_distro == "talos" && (var.enable_omni || nonsensitive(var.omni_join_token != "") || nonsensitive(var.omni_service_account_key != ""))
+
+  omni_provider_endpoint = var.omni_endpoint != "" ? (
+    startswith(var.omni_endpoint, "https://") || startswith(var.omni_endpoint, "http://")
+    ? trimsuffix(var.omni_endpoint, "/")
+    : "https://${var.omni_endpoint}"
+  ) : ""
+
+  omni_siderolink_base_url = var.omni_endpoint != "" ? (
+    startswith(var.omni_endpoint, "https://") || startswith(var.omni_endpoint, "http://")
+    ? trimsuffix(var.omni_endpoint, "/")
+    : "https://${var.omni_endpoint}:8090"
+  ) : ""
+
+  omni_siderolink_user_data = local.use_external_omni ? join("\n---\n", compact([
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "SideroLinkConfig"
+      apiUrl     = "${local.omni_siderolink_base_url}/?jointoken=${var.omni_join_token}"
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "EventSinkConfig"
+      endpoint   = "[fdae:41e4:649b:9303::1]:8091"
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KmsgLogConfig"
+      name       = "omni-kmsg"
+      url        = "tcp://[fdae:41e4:649b:9303::1]:8092"
+    }),
+    var.omni_ca_cert != "" ? yamlencode({
+      apiVersion   = "v1alpha1"
+      kind         = "TrustedRootsConfig"
+      name         = "omni-ca"
+      certificates = var.omni_ca_cert
+    }) : ""
+  ])) : null
+}
+
 # Hetzner Cloud Load Balancer for Kubernetes API Server Endpoint
 resource "hcloud_load_balancer" "k8s_lb" {
   count              = var.omni_only ? 0 : 1
@@ -72,8 +115,8 @@ module "talos" {
   cluster_name                       = var.cluster_name
   cluster_token                      = local.k8s_cluster_token
   load_balancer_ip                   = hcloud_load_balancer.k8s_lb[0].ipv4
-  enable_omni                        = var.enable_omni
-  omni_ip                            = var.enable_omni ? module.omni[0].public_ip : ""
+  enable_omni                        = local.is_omni_talos
+  omni_ip                            = var.enable_omni ? module.omni[0].public_ip : var.omni_endpoint
   talos_version                      = var.talos_version
   k8s_data_volume_ids                = [for v in hcloud_volume.k8s_data_vol : v.id]
   allow_scheduling_on_control_planes = length(var.worker_groups) == 0
@@ -147,7 +190,7 @@ resource "hcloud_server" "k8s_server" {
     ip         = local.use_static_ip ? cidrhost(var.subnetwork_cidr, 10 + count.index) : null
   }
 
-  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : (var.enable_omni ? null : module.talos[0].user_data[count.index]))
+  user_data = var.k8s_distro == "k3s" ? module.k3s[0].user_data[count.index] : (var.k8s_distro == "rke2" ? module.rke2[0].user_data[count.index] : (local.use_omni_provider ? data.omni_machine_join_config.cp[count.index].config : (local.use_external_omni ? local.omni_siderolink_user_data : (var.enable_omni ? null : module.talos[0].user_data[count.index]))))
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,
@@ -157,6 +200,10 @@ resource "hcloud_server" "k8s_server" {
 
   lifecycle {
     ignore_changes = [network, image, user_data]
+    precondition {
+      condition     = !local.is_omni_talos || var.enable_omni || var.omni_endpoint != ""
+      error_message = "omni_endpoint must be set when omni_join_token or omni_service_account_key is provided."
+    }
   }
 }
 

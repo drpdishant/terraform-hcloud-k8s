@@ -1,6 +1,6 @@
 # Install Cilium CNI via Helm for Talos (standalone) and K3s (RKE2 uses built-in rke2-cilium)
 resource "null_resource" "cilium" {
-  count = !var.omni_only && ((var.k8s_distro == "talos" && !var.enable_omni) || var.k8s_distro == "k3s") ? 1 : 0
+  count = !var.omni_only && ((var.k8s_distro == "talos" && !local.is_omni_talos) || var.k8s_distro == "k3s") ? 1 : 0
 
   triggers = {
     cni_tf_sha        = filesha256("${path.module}/cni.tf")

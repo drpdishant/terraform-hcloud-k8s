@@ -62,7 +62,7 @@ resource "hcloud_network_route" "nat_egress" {
 
 # Control Plane NAT Masquerade DaemonSet when nat_gateway_mode = "control_plane"
 resource "null_resource" "control_plane_nat" {
-  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && !(var.k8s_distro == "talos" && var.enable_omni) ? 1 : 0
+  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && !local.is_omni_talos ? 1 : 0
 
   triggers = {
     nat_tf_sha   = filesha256("${path.module}/nat_gateway.tf")

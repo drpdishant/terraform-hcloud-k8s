@@ -1,6 +1,6 @@
 # Bootstrap standalone Talos cluster and retrieve talosconfig/kubeconfig when Omni is disabled
 resource "talos_machine_bootstrap" "this" {
-  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? 1 : 0
 
   node                 = hcloud_server.k8s_server[0].ipv4_address
   endpoint             = hcloud_load_balancer.k8s_lb[0].ipv4
@@ -13,7 +13,7 @@ resource "talos_machine_bootstrap" "this" {
 }
 
 data "talos_client_configuration" "this" {
-  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? 1 : 0
 
   cluster_name         = var.cluster_name
   client_configuration = module.talos[0].client_configuration
@@ -22,7 +22,7 @@ data "talos_client_configuration" "this" {
 }
 
 resource "talos_cluster_kubeconfig" "this" {
-  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? 1 : 0
 
   node                 = hcloud_server.k8s_server[0].ipv4_address
   endpoint             = hcloud_load_balancer.k8s_lb[0].ipv4
@@ -33,7 +33,7 @@ resource "talos_cluster_kubeconfig" "this" {
 
 # In-place sequential Talos OS upgrade for control planes and static cloud workers when talos_version/talos_schematic_id changes
 resource "null_resource" "talos_upgrade" {
-  count = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? 1 : 0
+  count = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? 1 : 0
 
   triggers = {
     talos_version      = var.talos_version

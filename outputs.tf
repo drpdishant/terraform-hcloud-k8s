@@ -97,13 +97,13 @@ output "worker_servers" {
 
 output "talosconfig" {
   description = "Generated talosctl client configuration (for standalone Talos clusters)"
-  value       = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? data.talos_client_configuration.this[0].talos_config : null
+  value       = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? data.talos_client_configuration.this[0].talos_config : null
   sensitive   = true
 }
 
 output "kubeconfig" {
   description = "Generated Kubernetes kubeconfig (for standalone Talos clusters)"
-  value       = !var.omni_only && var.k8s_distro == "talos" && !var.enable_omni ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : null
+  value       = !var.omni_only && var.k8s_distro == "talos" && !local.is_omni_talos ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : null
   sensitive   = true
 }
 
@@ -126,7 +126,7 @@ output "nat_gateway" {
 
 output "robot_workers" {
   description = "Hetzner Robot vSwitch and onboarded dedicated worker node details (null if enable_robot_workers = false or omni_only = true)"
-  value = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !var.enable_omni && length(var.robot_servers) > 0 ? {
+  value = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !local.is_omni_talos && length(var.robot_servers) > 0 ? {
     vswitch_id = module.robot_worker[0].vswitch_id
     nodes      = module.robot_worker[0].robot_nodes
   } : null

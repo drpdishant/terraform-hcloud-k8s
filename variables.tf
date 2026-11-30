@@ -161,6 +161,45 @@ variable "omni_domain" {
   default     = ""
 }
 
+variable "omni_endpoint" {
+  description = "Existing Sidero Omni SideroLink endpoint IP/hostname or URL (e.g., 'https://<OMNI_LB_IP>:8090' or '<OMNI_LB_IP>') when joining an external Omni control plane"
+  type        = string
+  default     = ""
+}
+
+variable "omni_join_token" {
+  description = "SideroLink join token for registering Talos nodes with an existing external Omni control plane"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_ca_cert" {
+  description = "Optional PEM-encoded CA certificate for an existing external Omni server using a self-signed certificate"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_service_account_key" {
+  description = "Service account key for siderolabs/omni provider to declaratively join machines and create the Talos cluster in an existing Omni instance"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_use_grpc_tunnel" {
+  description = "Tunnel SideroLink WireGuard traffic over gRPC (useful behind HTTPS-only proxies such as Cloudflare)"
+  type        = bool
+  default     = false
+}
+
+variable "omni_insecure_skip_tls_verify" {
+  description = "Skip TLS certificate verification when connecting the siderolabs/omni provider to Omni"
+  type        = bool
+  default     = false
+}
+
 variable "flannel_backend" {
   description = "Flannel CNI backend overlay mode (wireguard-native for NAT bypass & encryption, vxlan, or none)"
   type        = string

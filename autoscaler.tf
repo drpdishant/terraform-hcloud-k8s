@@ -1,6 +1,6 @@
 locals {
-  enable_autoscaler = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "cluster-autoscaler" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
-  enable_karpenter  = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0 && !(var.k8s_distro == "talos" && var.enable_omni)
+  enable_autoscaler = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "cluster-autoscaler" && length(var.worker_groups) > 0 && !local.is_omni_talos
+  enable_karpenter  = !var.omni_only && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0 && !local.is_omni_talos
 
   autoscaler_image = var.k8s_distro == "talos" ? (
     var.talos_image != "" ? var.talos_image : (length(imager_image.talos) > 0 ? imager_image.talos[0].image_id : "")

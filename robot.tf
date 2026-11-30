@@ -1,6 +1,6 @@
 # Optional Hetzner Robot Dedicated Server Onboarding (Talos via vSwitch)
 module "robot_worker" {
-  count  = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !var.enable_omni && length(var.robot_servers) > 0 ? 1 : 0
+  count  = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !local.is_omni_talos && length(var.robot_servers) > 0 ? 1 : 0
   source = "./modules/robot-worker"
 
   cluster_prefix             = local.cluster_prefix
