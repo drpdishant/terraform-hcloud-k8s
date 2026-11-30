@@ -145,6 +145,90 @@ resource "omni_cluster_wait" "this" {
   ]
 }
 
+resource "null_resource" "omni_hcloud_addons" {
+  count = local.use_omni_provider && var.enable_hcloud_ccm ? 1 : 0
+
+  triggers = {
+    cluster_name      = omni_cluster.this[0].name
+    hcloud_network_id = tostring(hcloud_network.k8s_net.id)
+    hcloud_token      = var.hcloud_token
+    omni_endpoint     = local.omni_provider_endpoint
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      OMNI_CLUSTER_NAME = omni_cluster.this[0].name
+      OMNI_ENDPOINT     = local.omni_provider_endpoint
+      OMNI_SA_KEY       = var.omni_service_account_key
+      OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
+      HCLOUD_TOKEN_VAL  = var.hcloud_token
+      HCLOUD_NETWORK_ID = tostring(hcloud_network.k8s_net.id)
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+      export PATH="$TMP_DIR:$PATH"
+
+      ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+      if ! command -v kubectl >/dev/null 2>&1; then
+        KUBECTL_VER=$(curl -sfL https://dl.k8s.io/release/stable.txt)
+        curl -sfL "https://dl.k8s.io/release/$${KUBECTL_VER}/bin/linux/$${ARCH}/kubectl" -o "$TMP_DIR/kubectl"
+        chmod +x "$TMP_DIR/kubectl"
+      fi
+      if ! command -v helm >/dev/null 2>&1; then
+        curl -sfL "https://get.helm.sh/helm-v3.17.1-linux-$${ARCH}.tar.gz" | tar -xz -C "$TMP_DIR"
+        mv "$TMP_DIR/linux-$${ARCH}/helm" "$TMP_DIR/helm"
+        chmod +x "$TMP_DIR/helm"
+      fi
+      if ! command -v omnictl >/dev/null 2>&1; then
+        curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$${ARCH}" -o "$TMP_DIR/omnictl"
+        chmod +x "$TMP_DIR/omnictl"
+      fi
+
+      OMNI_TLS_FLAG=""
+      if [ "$OMNI_INSECURE" = "true" ]; then
+        OMNI_TLS_FLAG="--insecure-skip-tls-verify"
+      fi
+
+      KC="$TMP_DIR/kubeconfig"
+      export OMNI_ENDPOINT OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY"
+      omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --service-account --user terraform-addons --ttl 1h -m=false --force "$KC"
+      if [ "$OMNI_INSECURE" = "true" ]; then
+        CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
+        kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
+        kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority" >/dev/null 2>&1 || true
+        kubectl --kubeconfig="$KC" config set-cluster "$CLUSTER_CTX" --insecure-skip-tls-verify=true >/dev/null
+      fi
+      chmod 600 "$KC"
+      export KUBECONFIG="$KC"
+
+      kubectl -n kube-system create secret generic hcloud \
+        --from-literal="token=$HCLOUD_TOKEN_VAL" \
+        --from-literal="network=$HCLOUD_NETWORK_ID" \
+        --dry-run=client -o yaml | kubectl apply -f -
+
+      helm repo add hcloud https://charts.hetzner.cloud --force-update >/dev/null
+
+      helm upgrade --install hcloud-cloud-controller-manager hcloud/hcloud-cloud-controller-manager \
+        --namespace kube-system \
+        --set "networking.enabled=true" \
+        --set-string "env.HCLOUD_NETWORK_ROUTES_ENABLED.value=false" \
+        --wait --timeout 180s
+
+      helm upgrade --install hcloud-csi hcloud/hcloud-csi \
+        --namespace kube-system \
+        --set "controller.tolerations[0].key=node-role.kubernetes.io/control-plane" \
+        --set "controller.tolerations[0].operator=Exists" \
+        --set "controller.tolerations[0].effect=NoSchedule" \
+        --wait --timeout 180s
+    EOT
+  }
+
+  depends_on = [omni_cluster_wait.this]
+}
+
 locals {
   enable_omni_karpenter = local.use_omni_provider && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0
 

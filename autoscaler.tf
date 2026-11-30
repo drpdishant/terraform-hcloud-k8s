@@ -374,6 +374,7 @@ module "karpenter_worker" {
     hcloud_server.k8s_worker,
     talos_cluster_kubeconfig.this,
     omni_cluster_wait.this,
+    null_resource.omni_hcloud_addons,
     null_resource.cilium,
     null_resource.control_plane_nat,
   ]
