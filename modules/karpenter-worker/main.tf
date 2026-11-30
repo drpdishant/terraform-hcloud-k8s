@@ -202,10 +202,11 @@ resource "null_resource" "karpenter" {
         fi
         export OMNI_ENDPOINT="$OMNI_ENDPOINT_URL"
         export OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY"
-        omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
+        omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --service-account --user terraform-karpenter --ttl 1h -m=false --force "$KC"
         if [ "$OMNI_INSECURE" = "true" ]; then
           CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
           kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
+          kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority" >/dev/null 2>&1 || true
           kubectl --kubeconfig="$KC" config set-cluster "$CLUSTER_CTX" --insecure-skip-tls-verify=true >/dev/null
         fi
       elif [ "$K8S_DISTRO" = "talos" ]; then
