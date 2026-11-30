@@ -36,7 +36,7 @@ write_files:
           file: /var/lib/omni/data/dex.db
 
       web:
-        https: 0.0.0.0:8443
+        https: ${omni_domain != "" ? "127.0.0.1:18443" : "0.0.0.0:8443"}
         tlsCert: /etc/dex/tls/tls.crt
         tlsKey: /etc/dex/tls/tls.key
 
@@ -59,10 +59,65 @@ write_files:
           preferredUsername: "admin"
           hash: "__DEX_ADMIN_PASSWORD_HASH__"
 
+%{ if omni_domain != "" ~}
+  - path: /etc/omni-init/Caddyfile
+    permissions: '0644'
+    content: |
+%{ if !endswith(omni_admin_email, ".internal") ~}
+      {
+        email ${omni_admin_email}
+      }
+%{ endif ~}
+      ${omni_domain}:443 {
+        reverse_proxy https://127.0.0.1:1443 {
+          transport http {
+            versions 2
+            tls_insecure_skip_verify
+          }
+        }
+      }
+
+      ${omni_domain}:8443 {
+        reverse_proxy https://127.0.0.1:18443 {
+          transport http {
+            tls_insecure_skip_verify
+          }
+        }
+      }
+
+      ${omni_domain}:8090 {
+        reverse_proxy https://127.0.0.1:18090 {
+          transport http {
+            versions 2
+            tls_insecure_skip_verify
+          }
+        }
+      }
+
+      ${omni_domain}:8100 {
+        reverse_proxy https://127.0.0.1:18100 {
+          transport http {
+            tls_insecure_skip_verify
+          }
+        }
+      }
+%{ endif ~}
+
   - path: /etc/omni-init/docker-compose.yaml
     permissions: '0644'
     content: |
       services:
+%{ if omni_domain != "" ~}
+        caddy:
+          image: caddy:2-alpine
+          container_name: caddy
+          restart: always
+          network_mode: host
+          volumes:
+            - /var/lib/omni/config/Caddyfile:/etc/caddy/Caddyfile:ro
+            - /var/lib/omni/caddy-data:/data
+            - /var/lib/omni/caddy-config:/config
+%{ endif ~}
 %{ if omni_auth_provider == "dex" ~}
         dex:
           image: ghcr.io/dexidp/dex:v2.41.1
@@ -103,15 +158,15 @@ write_files:
 %{ endif ~}
           command:
             - --name=omni
-            - --bind-addr=0.0.0.0:443
+            - --bind-addr=${omni_domain != "" ? "127.0.0.1:1443" : "0.0.0.0:443"}
             - --advertised-api-url=https://$${OMNI_PUBLIC_IP}/
             - --cert=/etc/omni/tls.crt
             - --key=/etc/omni/tls.key
-            - --machine-api-bind-addr=0.0.0.0:8090
+            - --machine-api-bind-addr=${omni_domain != "" ? "127.0.0.1:18090" : "0.0.0.0:8090"}
             - --machine-api-advertised-url=https://$${OMNI_PUBLIC_IP}:8090/
             - --machine-api-cert=/etc/omni/tls.crt
             - --machine-api-key=/etc/omni/tls.key
-            - --k8s-proxy-bind-addr=0.0.0.0:8100
+            - --k8s-proxy-bind-addr=${omni_domain != "" ? "127.0.0.1:18100" : "0.0.0.0:8100"}
             - --advertised-kubernetes-proxy-url=https://$${OMNI_PUBLIC_IP}:8100/
             - --private-key-source=file:///etc/omni/omni.asc
             - --sqlite-storage-path=/var/lib/omni/omni.db
@@ -219,11 +274,13 @@ runcmd:
     if [ -n "${omni_domain}" ]; then
       SAN_EXT="DNS:${omni_domain},$SAN_EXT"
     fi
-    mkdir -p /var/lib/omni/config /var/lib/omni/data
-    chmod 755 /var/lib/omni /var/lib/omni/config
+    mkdir -p /var/lib/omni/config /var/lib/omni/data /var/lib/omni/caddy-data /var/lib/omni/caddy-config
+    chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/caddy-data /var/lib/omni/caddy-config
     chmod 777 /var/lib/omni/data
     if [ -n "${omni_domain}" ]; then
       grep -q " ${omni_domain}$" /etc/hosts || echo "127.0.0.1 ${omni_domain}" >> /etc/hosts
+      cp /etc/omni-init/Caddyfile /var/lib/omni/config/Caddyfile
+      chmod 644 /var/lib/omni/config/Caddyfile
     fi
     openssl req -x509 -newkey rsa:2048 -nodes \
       -keyout /var/lib/omni/config/tls.key \
