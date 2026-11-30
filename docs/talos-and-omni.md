@@ -311,25 +311,44 @@ When an Omni management plane is already running (e.g., deployed separately with
 ### Option A: Full Declarative Cluster Creation (`siderolabs/omni` Provider)
 
 Provide `omni_endpoint` and `omni_service_account_key` (generated via `omnictl serviceaccount create terraform`). The module will:
-1. Create an `omni_join_token` (or reuse `omni_join_token` if provided) and fetch per-node SideroLink `user_data` via `data.omni_machine_join_config`.
+1. Create an `omni_join_token` (or reuse `omni_join_token` if provided) and fetch per-node SideroLink `user_data` via `data.omni_machine_join_config` (automatically injecting `TrustedRootsConfig` via `data.tls_certificate` when `omni_insecure_skip_tls_verify = true`).
 2. Provision the Hetzner Cloud control plane and static worker VMs with those join configs.
-3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply the Hetzner/Cilium `omni_config_patch`, assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
+3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply `omni_config_patch` (`hcloud-ccm` for `externalCloudProvider.enabled = true` and `hcloud-kubenode-ip` for `KubeNodeConfig` `nodeIP.validSubnets`), assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
+4. Deploy `hcloud-cloud-controller-manager` and `hcloud-csi` via Helm (`null_resource.omni_hcloud_addons` when `enable_hcloud_ccm = true`).
+5. When `enable_worker_autoscaler = true` and `worker_autoscaler_provider = "karpenter"`, create `omni_machine_class` + `Unlimited` `omni_machine_set` per worker group and deploy `karpenter-provider-hetzner` (`HCloudNodeClass` + `NodePool`) so autoscaled Hetzner VMs automatically join Omni.
 
 ```hcl
 module "k8s_cluster" {
-  source = "git@gitlab.com:drpdishant/terraform-hcloud-k8s.git"
+  source = "git@gitlab.com:theseusorg/terraform-hcloud-k8s.git"
 
-  cluster_name = "ortum-prod"
-  hcloud_token = var.hcloud_token
-  location     = "fsn1"
-  k8s_distro   = "talos"
-  server_count = 3
-  talos_version = "v1.14.5"
+  cluster_name  = "ortum-talos"
+  hcloud_token  = var.hcloud_token
+  location      = "fsn1"
+  k8s_distro    = "talos"
+  server_count  = 3
+  talos_version = "v1.14.7"
   k8s_version   = "v1.36.2"
 
-  omni_endpoint            = "https://omni.example.com"
-  omni_service_account_key = var.omni_service_account_key
-  omni_use_grpc_tunnel     = false # Set true if SideroLink UDP 50180 is blocked (e.g., behind proxy)
+  enable_worker_autoscaler   = true
+  worker_autoscaler_provider = "karpenter"
+  enable_nat_gateway         = false
+
+  omni_endpoint                 = "https://omni.example.com"
+  omni_service_account_key      = var.omni_service_account_key
+  omni_use_grpc_tunnel          = false # Direct SideroLink UDP 50180 + TCP 8090
+  omni_insecure_skip_tls_verify = true  # For self-signed Omni TLS certificates
+
+  worker_groups = {
+    general = {
+      count       = 0
+      min_count   = 0
+      max_count   = 3
+      node_type   = "cx23"
+      volume_size = 10
+      labels      = { role = "general", tier = "app" }
+      taints      = []
+    }
+  }
 }
 ```
 
