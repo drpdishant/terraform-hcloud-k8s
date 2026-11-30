@@ -274,22 +274,3 @@ resource "omni_machine_set" "karpenter" {
     allocation_type = "Unlimited"
   }
 }
-
-resource "omni_config_patch" "karpenter_group" {
-  for_each = {
-    for group_name, g in module.worker.group_metadata : group_name => g
-    if local.enable_omni_karpenter && (length(g.labels) > 0 || length(g.talos_taints) > 0)
-  }
-
-  name    = "karpenter-${each.key}"
-  cluster = omni_cluster.this[0].name
-  selector = {
-    machine_set = omni_machine_set.karpenter[each.key].id
-  }
-  data = yamlencode({
-    machine = merge(
-      length(each.value.labels) > 0 ? { nodeLabels = each.value.labels } : {},
-      length(each.value.talos_taints) > 0 ? { nodeTaints = each.value.talos_taints } : {}
-    )
-  })
-}
