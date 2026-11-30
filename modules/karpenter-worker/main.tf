@@ -200,8 +200,9 @@ resource "null_resource" "karpenter" {
         if [ "$OMNI_INSECURE" = "true" ]; then
           OMNI_TLS_FLAG="--insecure-skip-tls-verify"
         fi
-        OMNI_ENDPOINT="$OMNI_ENDPOINT_URL" OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY" \
-          omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
+        export OMNI_ENDPOINT="$OMNI_ENDPOINT_URL"
+        export OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY"
+        omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --force "$KC"
         if [ "$OMNI_INSECURE" = "true" ]; then
           CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
           kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
@@ -228,7 +229,14 @@ resource "null_resource" "karpenter" {
       chmod 600 "$KC"
 
       export KUBECONFIG="$KC"
-      until kubectl get nodes >/dev/null 2>&1; do
+      for i in $(seq 1 60); do
+        if kubectl get nodes >/dev/null 2>&1; then
+          break
+        fi
+        if [ "$i" -eq 60 ]; then
+          kubectl get nodes
+          exit 1
+        fi
         sleep 3
       done
 
