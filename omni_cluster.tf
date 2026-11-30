@@ -118,6 +118,23 @@ resource "omni_config_patch" "etcd" {
   })
 }
 
+resource "omni_config_patch" "cp_nat" {
+  count = local.use_omni_provider && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" ? 1 : 0
+
+  name    = "hcloud-cp-nat-forward"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = omni_machine_set.controlplane[0].id
+  }
+  data = yamlencode({
+    machine = {
+      sysctls = {
+        "net.ipv4.ip_forward" = "1"
+      }
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -159,7 +176,8 @@ resource "omni_cluster_wait" "this" {
     omni_machine_set_node.worker,
     omni_config_patch.network,
     omni_config_patch.kubenode,
-    omni_config_patch.etcd
+    omni_config_patch.etcd,
+    omni_config_patch.cp_nat
   ]
 }
 
@@ -250,10 +268,33 @@ resource "null_resource" "omni_hcloud_addons" {
 locals {
   enable_omni_karpenter = local.use_omni_provider && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0
 
+  omni_worker_nat_route_doc = var.enable_nat_gateway ? yamlencode({
+    machine = {
+      network = {
+        interfaces = [
+          {
+            interface = "eth0"
+            dhcp      = true
+            routes = [
+              {
+                network = "0.0.0.0/0"
+                gateway = cidrhost(var.network_cidr, 1)
+              },
+              {
+                network = "${cidrhost(var.network_cidr, 1)}/32"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }) : ""
+
   omni_karpenter_user_data = {
     for group_name, _ in var.worker_groups : group_name => join("\n---\n", compact([
       try(data.omni_machine_join_config.karpenter[group_name].config, ""),
-      local.omni_trusted_roots_doc
+      local.omni_trusted_roots_doc,
+      local.omni_worker_nat_route_doc
     ]))
   }
 }
@@ -295,4 +336,15 @@ resource "omni_machine_set" "karpenter" {
     omni_machine_set_node.cp,
     omni_machine_set_node.worker
   ]
+}
+
+resource "omni_config_patch" "karpenter_nat_route" {
+  for_each = local.enable_omni_karpenter && var.enable_nat_gateway ? var.worker_groups : {}
+
+  name    = "karpenter-${each.key}-nat-route"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = omni_machine_set.karpenter[each.key].id
+  }
+  data = local.omni_worker_nat_route_doc
 }

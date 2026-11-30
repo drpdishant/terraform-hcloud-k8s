@@ -62,7 +62,7 @@ resource "hcloud_network_route" "nat_egress" {
 
 # Control Plane NAT Masquerade DaemonSet when nat_gateway_mode = "control_plane"
 resource "null_resource" "control_plane_nat" {
-  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && !local.is_omni_talos ? 1 : 0
+  count = !var.omni_only && var.enable_nat_gateway && var.nat_gateway_mode == "control_plane" && (!local.is_omni_talos || local.use_omni_provider) ? 1 : 0
 
   triggers = {
     nat_tf_sha   = filesha256("${path.module}/nat_gateway.tf")
@@ -73,20 +73,50 @@ resource "null_resource" "control_plane_nat" {
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
     environment = {
-      K8S_DISTRO     = var.k8s_distro
-      CP_IP          = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP          = hcloud_load_balancer.k8s_lb[0].ipv4
-      NETWORK_CIDR   = var.network_cidr
-      KUBECONFIG_RAW = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
-      SSH_PRIV_KEY   = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+      K8S_DISTRO        = var.k8s_distro
+      CP_IP             = hcloud_server.k8s_server[0].ipv4_address
+      LB_IP             = hcloud_load_balancer.k8s_lb[0].ipv4
+      NETWORK_CIDR      = var.network_cidr
+      KUBECONFIG_RAW    = var.k8s_distro == "talos" && !local.is_omni_talos ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
+      SSH_PRIV_KEY      = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+      OMNI_CLUSTER_NAME = local.use_omni_provider ? var.cluster_name : ""
+      OMNI_ENDPOINT_URL = local.use_omni_provider ? local.omni_provider_endpoint : ""
+      OMNI_SA_KEY       = local.use_omni_provider ? var.omni_service_account_key : ""
+      OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
     }
     command = <<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
+      export PATH="$TMP_DIR:$PATH"
+
+      ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+      if ! command -v kubectl >/dev/null 2>&1; then
+        KUBECTL_VER=$(curl -sfL https://dl.k8s.io/release/stable.txt)
+        curl -sfL "https://dl.k8s.io/release/$${KUBECTL_VER}/bin/linux/$${ARCH}/kubectl" -o "$TMP_DIR/kubectl"
+        chmod +x "$TMP_DIR/kubectl"
+      fi
 
       KC="$TMP_DIR/kubeconfig"
-      if [ "$K8S_DISTRO" = "talos" ]; then
+      if [ -n "$OMNI_CLUSTER_NAME" ] && [ -z "$KUBECONFIG_RAW" ]; then
+        if ! command -v omnictl >/dev/null 2>&1; then
+          curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$${ARCH}" -o "$TMP_DIR/omnictl"
+          chmod +x "$TMP_DIR/omnictl"
+        fi
+        OMNI_TLS_FLAG=""
+        if [ "$OMNI_INSECURE" = "true" ]; then
+          OMNI_TLS_FLAG="--insecure-skip-tls-verify"
+        fi
+        export OMNI_ENDPOINT="$OMNI_ENDPOINT_URL"
+        export OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY"
+        omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --service-account --user terraform-nat --ttl 1h -m=false --force "$KC"
+        if [ "$OMNI_INSECURE" = "true" ]; then
+          CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
+          kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
+          kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority" >/dev/null 2>&1 || true
+          kubectl --kubeconfig="$KC" config set-cluster "$CLUSTER_CTX" --insecure-skip-tls-verify=true >/dev/null
+        fi
+      elif [ "$K8S_DISTRO" = "talos" ]; then
         printf '%s\n' "$KUBECONFIG_RAW" > "$KC"
       else
         SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
@@ -163,6 +193,8 @@ YAML
 
   depends_on = [
     hcloud_server.k8s_server,
-    talos_cluster_kubeconfig.this
+    talos_cluster_kubeconfig.this,
+    omni_machine_set_node.cp,
+    omni_config_patch.cp_nat
   ]
 }
