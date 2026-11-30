@@ -200,6 +200,7 @@ resource "null_resource" "omni_hcloud_addons" {
       OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
       HCLOUD_TOKEN_VAL  = var.hcloud_token
       HCLOUD_NETWORK_ID = tostring(hcloud_network.k8s_net.id)
+      NET_GATEWAY_IP    = cidrhost(var.network_cidr, 1)
     }
     command = <<-EOT
       set -euo pipefail
@@ -239,6 +240,14 @@ resource "null_resource" "omni_hcloud_addons" {
       fi
       chmod 600 "$KC"
       export KUBECONFIG="$KC"
+
+      if kubectl -n kube-system get ds kube-flannel >/dev/null 2>&1; then
+        if ! kubectl -n kube-system get ds kube-flannel -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q "iface-can-reach"; then
+          kubectl -n kube-system patch ds kube-flannel --type=json \
+            -p="[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--iface-can-reach=$NET_GATEWAY_IP\"}]"
+          kubectl -n kube-system rollout status ds/kube-flannel --timeout=120s
+        fi
+      fi
 
       kubectl -n kube-system create secret generic hcloud \
         --from-literal="token=$HCLOUD_TOKEN_VAL" \
