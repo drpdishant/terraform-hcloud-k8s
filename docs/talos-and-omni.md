@@ -313,9 +313,9 @@ When an Omni management plane is already running (e.g., deployed separately with
 Provide `omni_endpoint` and `omni_service_account_key` (generated via `omnictl serviceaccount create terraform`). The module will:
 1. Create an `omni_join_token` (or reuse `omni_join_token` if provided) and fetch per-node SideroLink `user_data` via `data.omni_machine_join_config` (automatically injecting `TrustedRootsConfig` via `data.tls_certificate` when `omni_insecure_skip_tls_verify = true`).
 2. Provision the Hetzner Cloud control plane and static worker VMs with those join configs.
-3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply `omni_config_patch` (`hcloud-ccm` for `externalCloudProvider.enabled = true` and `hcloud-kubenode-ip` for `KubeNodeConfig` `nodeIP.validSubnets`), assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
-4. Deploy `hcloud-cloud-controller-manager` and `hcloud-csi` via Helm (`null_resource.omni_hcloud_addons` when `enable_hcloud_ccm = true`).
-5. When `enable_worker_autoscaler = true` and `worker_autoscaler_provider = "karpenter"`, create `omni_machine_class` + `Unlimited` `omni_machine_set` per worker group and deploy `karpenter-provider-hetzner` (`HCloudNodeClass` + `NodePool`) so autoscaled Hetzner VMs automatically join Omni.
+3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply `omni_config_patch` (`hcloud-ccm`, `hcloud-kubenode-ip`, `hcloud-etcd-subnet`, and `hcloud-cp-nat-forward` when `enable_nat_gateway = true`), assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
+4. Pin `kube-flannel` VXLAN to the private network (`--iface-can-reach=10.0.0.1`) and deploy `hcloud-cloud-controller-manager`, `hcloud-csi`, and `control-plane-nat-gateway` (when `nat_gateway_mode = "control_plane"`).
+5. When `enable_worker_autoscaler = true` and `worker_autoscaler_provider = "karpenter"`, create `omni_machine_class` + `Unlimited` `omni_machine_set` per worker group, inject `DHCPv4Config` + `LinkConfig` NAT routes on `eth0` for private workers (`enable_nat_gateway = true`), deploy `karpenter-provider-hetzner` (`HCloudNodeClass` + `NodePool`), and deploy the `omni-karpenter-gc` CronJob (`kube-system`) to automatically clean up scaled-down Karpenter machines in Omni.
 
 ```hcl
 module "k8s_cluster" {
@@ -331,12 +331,13 @@ module "k8s_cluster" {
 
   enable_worker_autoscaler   = true
   worker_autoscaler_provider = "karpenter"
-  enable_nat_gateway         = false
+  enable_nat_gateway         = true
+  nat_gateway_mode           = "control_plane"
 
   omni_endpoint                 = "https://omni.example.com"
   omni_service_account_key      = var.omni_service_account_key
   omni_use_grpc_tunnel          = false # Direct SideroLink UDP 50180 + TCP 8090
-  omni_insecure_skip_tls_verify = true  # For self-signed Omni TLS certificates
+  omni_insecure_skip_tls_verify = false # True if using self-signed Omni TLS instead of Caddy Let's Encrypt
 
   worker_groups = {
     general = {
