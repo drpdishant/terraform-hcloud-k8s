@@ -465,7 +465,7 @@ spec:
           serviceAccountName: omni-karpenter-gc
           restartPolicy: OnFailure
           hostNetwork: true
-          dnsPolicy: Default
+          dnsPolicy: ClusterFirstWithHostNet
           nodeSelector:
             node-role.kubernetes.io/control-plane: ""
           tolerations:
@@ -498,17 +498,17 @@ spec:
 
                   TOKEN=\$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
                   NODES_JSON=\$(curl -sfk -H "Authorization: Bearer \$TOKEN" \
-                    "https://kubernetes.default.svc/api/v1/nodes")
+                    "https://\$${KUBERNETES_SERVICE_HOST}:\$${KUBERNETES_SERVICE_PORT}/api/v1/nodes")
                   CLAIMS_JSON=\$(curl -sfk -H "Authorization: Bearer \$TOKEN" \
-                    "https://kubernetes.default.svc/apis/karpenter.sh/v1/nodeclaims")
+                    "https://\$${KUBERNETES_SERVICE_HOST}:\$${KUBERNETES_SERVICE_PORT}/apis/karpenter.sh/v1/nodeclaims")
 
                   echo "\$NODES_JSON" | jq -e '.items | type == "array"' >/dev/null
                   echo "\$CLAIMS_JSON" | jq -e '.items | type == "array"' >/dev/null
 
                   ACTIVE_IDS=\$(printf '%s\n%s\n' "\$NODES_JSON" "\$CLAIMS_JSON" | jq -rs '
                     [
-                      .[0].items[] | (.metadata.name, (.spec.providerID // empty), (.status.addresses[]?.address // empty)),
-                      .[1].items[] | (.metadata.name, (.status.nodeName // empty), (.status.providerID // empty))
+                      (.[0].items[] | (.metadata.name, (.spec.providerID // empty), (.status.addresses[]?.address // empty))),
+                      (.[1].items[] | (.metadata.name, (.status.nodeName // empty), (.status.providerID // empty)))
                     ]
                     | map(select(. != ""))
                     | unique
