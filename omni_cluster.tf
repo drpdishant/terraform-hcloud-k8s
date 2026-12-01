@@ -497,25 +497,51 @@ spec:
                   fi
 
                   TOKEN=\$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
-                  ACTIVE_CLAIMS=\$(curl -sk -H "Authorization: Bearer \$TOKEN" \
-                    "https://kubernetes.default.svc/apis/karpenter.sh/v1/nodeclaims" \
-                    | jq -r '[.items[].metadata.name] | join(" ")')
+                  NODES_JSON=\$(curl -sfk -H "Authorization: Bearer \$TOKEN" \
+                    "https://kubernetes.default.svc/api/v1/nodes")
+                  CLAIMS_JSON=\$(curl -sfk -H "Authorization: Bearer \$TOKEN" \
+                    "https://kubernetes.default.svc/apis/karpenter.sh/v1/nodeclaims")
+
+                  echo "\$NODES_JSON" | jq -e '.items | type == "array"' >/dev/null
+                  echo "\$CLAIMS_JSON" | jq -e '.items | type == "array"' >/dev/null
+
+                  ACTIVE_IDS=\$(printf '%s\n%s\n' "\$NODES_JSON" "\$CLAIMS_JSON" | jq -rs '
+                    [
+                      .[0].items[] | (.metadata.name, (.spec.providerID // empty), (.status.addresses[]?.address // empty)),
+                      .[1].items[] | (.metadata.name, (.status.nodeName // empty), (.status.providerID // empty))
+                    ]
+                    | map(select(. != ""))
+                    | unique
+                    | join(" ")
+                  ')
 
                   /tmp/omnictl \$TLS_FLAG get machinestatus -l "omni.sidero.dev/cluster=\$CLUSTER_NAME" -o json \
                     | jq -c 'select(.metadata.labels["karpenter-pool"] != null)' \
                     | while read -r line; do
                         ID=\$(echo "\$line" | jq -r '.metadata.id')
                         HOST=\$(echo "\$line" | jq -r '.spec.network.hostname // ""')
+                        PLATFORM_HOST=\$(echo "\$line" | jq -r '.spec.platformmetadata.hostname // ""')
+                        PROVIDER_ID=\$(echo "\$line" | jq -r '.spec.platformmetadata.providerid // ""')
+                        IPS=\$(echo "\$line" | jq -r '[.spec.network.addresses[]? | split("/")[0]] | join(" ")')
                         CONNECTED=\$(echo "\$line" | jq -r '.spec.connected // false')
+
                         IN_CLUSTER=false
-                        for nc in \$ACTIVE_CLAIMS; do
-                          if [ "\$HOST" = "\$nc" ]; then
-                            IN_CLUSTER=true
-                            break
-                          fi
+                        for candidate in \$PROVIDER_ID \$HOST \$PLATFORM_HOST \$IPS; do
+                          [ -z "\$candidate" ] && continue
+                          for active in \$ACTIVE_IDS; do
+                            if [ "\$candidate" = "\$active" ]; then
+                              IN_CLUSTER=true
+                              break 2
+                            fi
+                          done
                         done
-                        if [ "\$CONNECTED" = "false" ] || { [ -n "\$HOST" ] && [ "\$IN_CLUSTER" = "false" ]; }; then
-                          echo "Cleaning up stale Karpenter machine \$ID (host=\$HOST connected=\$CONNECTED)"
+
+                        if [ "\$IN_CLUSTER" = "true" ]; then
+                          continue
+                        fi
+
+                        if [ "\$CONNECTED" = "false" ] || [ -n "\$PROVIDER_ID" ] || [ -n "\$HOST" ]; then
+                          echo "Cleaning up stale Karpenter machine \$ID (host=\$HOST platform_host=\$PLATFORM_HOST provider_id=\$PROVIDER_ID connected=\$CONNECTED)"
                           /tmp/omnictl \$TLS_FLAG cluster machine delete "\$ID" --force --timeout 30s || true
                           /tmp/omnictl \$TLS_FLAG delete link "\$ID" || true
                           /tmp/omnictl \$TLS_FLAG delete machine "\$ID" || true
