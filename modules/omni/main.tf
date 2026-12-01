@@ -116,7 +116,8 @@ resource "hcloud_server" "omni_server" {
     letsencrypt_email    = var.letsencrypt_email
     tls_cert_pem         = tls_self_signed_cert.omni_tls.cert_pem
     tls_key_pem          = tls_private_key.omni_tls.private_key_pem
-    gpg_key_pem          = tls_private_key.omni_gpg.private_key_pem
+    gpg_key_pem          = var.omni_gpg_private_key != "" ? var.omni_gpg_private_key : tls_private_key.omni_gpg.private_key_pem
+    has_explicit_gpg_key = var.omni_gpg_private_key != ""
     omni_auth_provider   = var.omni_auth_provider
     omni_admin_email     = var.omni_admin_email
     omni_admin_password  = local.admin_password

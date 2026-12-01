@@ -137,6 +137,13 @@ variable "omni_admin_password" {
   sensitive   = true
 }
 
+variable "omni_gpg_private_key" {
+  description = "Optional ASCII-armored OpenPGP private key (omni.asc) for Sidero Omni etcd encryption (leave empty to auto-generate once on the persistent volume)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "omni_auth_provider" {
   description = "Authentication provider mode: 'dex' (inbuilt self-hosted Dex OIDC) or 'auth0'"
   type        = string

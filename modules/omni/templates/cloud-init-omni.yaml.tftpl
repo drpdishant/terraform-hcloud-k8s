@@ -265,15 +265,11 @@ runcmd:
       grep -q "$MNT_DIR" /etc/fstab || echo "$DEV $MNT_DIR ext4 defaults,nofail 0 2" >> /etc/fstab
     fi
 
-    # Remove any directory artifacts created by Docker Compose for missing files
-    rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/omni.asc /var/lib/omni/config/dex.yaml /var/lib/omni/config/omni-config.yaml
+    # Remove any directory artifacts created by Docker Compose for missing files (preserve existing omni.asc GPG key)
+    [ -d /var/lib/omni/config/omni.asc ] && rm -rf /var/lib/omni/config/omni.asc
+    rm -rf /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/dex.yaml /var/lib/omni/config/omni-config.yaml
 
-    # Populate configuration & TLS certificates on mounted volume (SAN includes LB IP, persistent server IP, and optional domain)
-    OMNI_EP="${omni_endpoint}"
-    SAN_EXT="IP:${omni_lb_ip},IP:${omni_primary_ip},IP:127.0.0.1,DNS:omni.internal,DNS:auth.internal,DNS:localhost"
-    if [ -n "${omni_domain}" ]; then
-      SAN_EXT="DNS:${omni_domain},$SAN_EXT"
-    fi
+    # Populate configuration & Terraform-managed TLS certificates on mounted volume
     mkdir -p /var/lib/omni/config /var/lib/omni/data /var/lib/omni/caddy-data /var/lib/omni/caddy-config
     chmod 755 /var/lib/omni /var/lib/omni/config /var/lib/omni/caddy-data /var/lib/omni/caddy-config
     chmod 777 /var/lib/omni/data
@@ -282,17 +278,16 @@ runcmd:
       cp /etc/omni-init/Caddyfile /var/lib/omni/config/Caddyfile
       chmod 644 /var/lib/omni/config/Caddyfile
     fi
-    openssl req -x509 -newkey rsa:2048 -nodes \
-      -keyout /var/lib/omni/config/tls.key \
-      -out /var/lib/omni/config/tls.crt \
-      -days 3650 \
-      -subj "/CN=${cluster_prefix}-omni/O=Sidero Labs Omni" \
-      -addext "subjectAltName=$SAN_EXT"
+    cp /etc/omni-init/tls.crt /var/lib/omni/config/tls.crt
+    cp /etc/omni-init/tls.key /var/lib/omni/config/tls.key
     cp /etc/omni-init/dex.yaml /var/lib/omni/config/dex.yaml
     cp /etc/omni-init/docker-compose.yaml /var/lib/omni/docker-compose.yaml
     chmod 644 /var/lib/omni/config/tls.crt /var/lib/omni/config/tls.key /var/lib/omni/config/dex.yaml /var/lib/omni/docker-compose.yaml
 
-    # Generate a real OpenPGP private key for Sidero Omni etcd encryption (gopenpgp requires PGP format, not X.509 PEM)
+    # Populate OpenPGP private key for Sidero Omni etcd encryption
+%{ if has_explicit_gpg_key ~}
+    cp /etc/omni-init/omni.asc /var/lib/omni/config/omni.asc
+%{ else ~}
     if [ ! -f /var/lib/omni/config/omni.asc ] || ! grep -q "BEGIN PGP PRIVATE KEY BLOCK" /var/lib/omni/config/omni.asc; then
       GNUPGHOME_TMP=$(mktemp -d)
       chmod 700 "$GNUPGHOME_TMP"
@@ -309,6 +304,7 @@ runcmd:
       GNUPGHOME="$GNUPGHOME_TMP" gpg --batch --armor --export-secret-keys "${omni_admin_email}" > /var/lib/omni/config/omni.asc
       rm -rf "$GNUPGHOME_TMP"
     fi
+%{ endif ~}
     chmod 600 /var/lib/omni/config/omni.asc
 
     # Trust self-signed TLS cert in host CA bundle (mounted into Omni container)
@@ -320,7 +316,7 @@ runcmd:
     python3 -c 'import sys; p="/var/lib/omni/config/dex.yaml"; d=open(p).read().replace("__DEX_ADMIN_PASSWORD_HASH__", sys.argv[1]); open(p,"w").write(d)' "$DEX_HASH"
 
     # Launch Sidero Omni & Dex Containers with stable Load Balancer endpoint
-    echo "OMNI_PUBLIC_IP=$OMNI_EP" > /var/lib/omni/.env
+    echo "OMNI_PUBLIC_IP=${omni_endpoint}" > /var/lib/omni/.env
     cd /var/lib/omni
     docker compose up -d
     echo "Sidero Omni & Dex OIDC Server startup successfully triggered."

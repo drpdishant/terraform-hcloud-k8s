@@ -149,6 +149,7 @@ module "omni" {
   omni_auth_provider   = var.omni_auth_provider
   omni_admin_email     = var.omni_admin_email
   omni_admin_password  = var.omni_admin_password
+  omni_gpg_private_key = var.omni_gpg_private_key
   omni_auth0_domain    = var.omni_auth0_domain
   omni_auth0_client_id = var.omni_auth0_client_id
   omni_only            = var.omni_only
