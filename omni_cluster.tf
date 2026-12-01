@@ -357,3 +357,176 @@ resource "omni_config_patch" "karpenter_nat_route" {
   }
   data = local.omni_worker_nat_route_doc
 }
+
+resource "null_resource" "omni_karpenter_gc" {
+  count = local.enable_omni_karpenter ? 1 : 0
+
+  triggers = {
+    cluster_name     = omni_cluster.this[0].name
+    omni_endpoint    = local.omni_provider_endpoint
+    omni_sa_key_sha  = sha256(var.omni_service_account_key)
+    omni_insecure    = var.omni_insecure_skip_tls_verify ? "true" : "false"
+    omni_cluster_sha = filesha256("${path.module}/omni_cluster.tf")
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      OMNI_CLUSTER_NAME = omni_cluster.this[0].name
+      OMNI_ENDPOINT     = local.omni_provider_endpoint
+      OMNI_SA_KEY       = var.omni_service_account_key
+      OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+      export PATH="$TMP_DIR:$PATH"
+
+      ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+      if ! command -v kubectl >/dev/null 2>&1; then
+        KUBECTL_VER=$(curl -sfL https://dl.k8s.io/release/stable.txt)
+        curl -sfL "https://dl.k8s.io/release/$${KUBECTL_VER}/bin/linux/$${ARCH}/kubectl" -o "$TMP_DIR/kubectl"
+        chmod +x "$TMP_DIR/kubectl"
+      fi
+      if ! command -v omnictl >/dev/null 2>&1; then
+        curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-$${ARCH}" -o "$TMP_DIR/omnictl"
+        chmod +x "$TMP_DIR/omnictl"
+      fi
+
+      OMNI_TLS_FLAG=""
+      if [ "$OMNI_INSECURE" = "true" ]; then
+        OMNI_TLS_FLAG="--insecure-skip-tls-verify"
+      fi
+
+      KC="$TMP_DIR/kubeconfig"
+      export OMNI_ENDPOINT OMNI_SERVICE_ACCOUNT_KEY="$OMNI_SA_KEY"
+      omnictl $OMNI_TLS_FLAG kubeconfig -c "$OMNI_CLUSTER_NAME" --service-account --user terraform-gc --ttl 1h -m=false --force "$KC"
+      if [ "$OMNI_INSECURE" = "true" ]; then
+        CLUSTER_CTX=$(kubectl --kubeconfig="$KC" config view --minify -o jsonpath='{.clusters[0].name}')
+        kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority-data" >/dev/null 2>&1 || true
+        kubectl --kubeconfig="$KC" config unset "clusters.$${CLUSTER_CTX}.certificate-authority" >/dev/null 2>&1 || true
+        kubectl --kubeconfig="$KC" config set-cluster "$CLUSTER_CTX" --insecure-skip-tls-verify=true >/dev/null
+      fi
+      chmod 600 "$KC"
+      export KUBECONFIG="$KC"
+
+      kubectl -n kube-system create secret generic omni-karpenter-gc \
+        --from-literal="OMNI_ENDPOINT=$OMNI_ENDPOINT" \
+        --from-literal="OMNI_SERVICE_ACCOUNT_KEY=$OMNI_SA_KEY" \
+        --dry-run=client -o yaml | kubectl apply -f -
+
+      cat <<YAML | kubectl apply -f -
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: omni-karpenter-gc
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: omni-karpenter-gc
+rules:
+  - apiGroups: ["karpenter.sh"]
+    resources: ["nodeclaims"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: omni-karpenter-gc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: omni-karpenter-gc
+subjects:
+  - kind: ServiceAccount
+    name: omni-karpenter-gc
+    namespace: kube-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: omni-karpenter-gc
+  namespace: kube-system
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: omni-karpenter-gc
+          restartPolicy: OnFailure
+          hostNetwork: true
+          dnsPolicy: Default
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              effect: NoSchedule
+          containers:
+            - name: gc
+              image: alpine:3.21
+              envFrom:
+                - secretRef:
+                    name: omni-karpenter-gc
+              env:
+                - name: CLUSTER_NAME
+                  value: "$OMNI_CLUSTER_NAME"
+                - name: OMNI_INSECURE
+                  value: "$OMNI_INSECURE"
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  apk add --no-cache curl jq >/dev/null
+                  ARCH=\$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+                  curl -sfL "https://github.com/siderolabs/omni/releases/download/v1.13.3/omnictl-linux-\$ARCH" -o /tmp/omnictl
+                  chmod +x /tmp/omnictl
+
+                  TLS_FLAG=""
+                  if [ "\$OMNI_INSECURE" = "true" ]; then
+                    TLS_FLAG="--insecure-skip-tls-verify"
+                  fi
+
+                  TOKEN=\$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+                  ACTIVE_CLAIMS=\$(curl -sk -H "Authorization: Bearer \$TOKEN" \
+                    "https://kubernetes.default.svc/apis/karpenter.sh/v1/nodeclaims" \
+                    | jq -r '[.items[].metadata.name] | join(" ")')
+
+                  /tmp/omnictl \$TLS_FLAG get machinestatus -l "omni.sidero.dev/cluster=\$CLUSTER_NAME" -o json \
+                    | jq -c 'select(.metadata.labels["karpenter-pool"] != null)' \
+                    | while read -r line; do
+                        ID=\$(echo "\$line" | jq -r '.metadata.id')
+                        HOST=\$(echo "\$line" | jq -r '.spec.network.hostname // ""')
+                        CONNECTED=\$(echo "\$line" | jq -r '.spec.connected // false')
+                        IN_CLUSTER=false
+                        for nc in \$ACTIVE_CLAIMS; do
+                          if [ "\$HOST" = "\$nc" ]; then
+                            IN_CLUSTER=true
+                            break
+                          fi
+                        done
+                        if [ "\$CONNECTED" = "false" ] || { [ -n "\$HOST" ] && [ "\$IN_CLUSTER" = "false" ]; }; then
+                          echo "Cleaning up stale Karpenter machine \$ID (host=\$HOST connected=\$CONNECTED)"
+                          /tmp/omnictl \$TLS_FLAG cluster machine delete "\$ID" --force --timeout 30s || true
+                          /tmp/omnictl \$TLS_FLAG delete link "\$ID" || true
+                          /tmp/omnictl \$TLS_FLAG delete machine "\$ID" || true
+                        fi
+                      done
+YAML
+    EOT
+  }
+
+  depends_on = [
+    omni_cluster_wait.this,
+    omni_machine_set.karpenter
+  ]
+}
