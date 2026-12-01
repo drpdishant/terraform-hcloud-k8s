@@ -308,6 +308,24 @@ variable "enable_hcloud_ccm" {
   default     = true
 }
 
+variable "enable_ingress" {
+  description = "Register HTTP (80) and HTTPS (443) services on the control-plane Load Balancer"
+  type        = bool
+  default     = false
+}
+
+variable "ingress_http_nodeport" {
+  description = "NodePort exposed by the ingress controller for HTTP traffic (targeted by LB port 80)"
+  type        = number
+  default     = 30080
+}
+
+variable "ingress_https_nodeport" {
+  description = "NodePort exposed by the ingress controller for HTTPS traffic (targeted by LB port 443)"
+  type        = number
+  default     = 30443
+}
+
 variable "enable_talos_disk_encryption" {
   description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs, not pre-formatted hcloud snapshots)"
   type        = bool
