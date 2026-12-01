@@ -277,20 +277,27 @@ resource "null_resource" "omni_hcloud_addons" {
 locals {
   enable_omni_karpenter = local.use_omni_provider && var.enable_worker_autoscaler && var.worker_autoscaler_provider == "karpenter" && length(var.worker_groups) > 0
 
-  omni_worker_nat_route_doc = var.enable_nat_gateway ? yamlencode({
-    apiVersion = "v1alpha1"
-    kind       = "LinkConfig"
-    name       = "eth0"
-    up         = true
-    routes = [
-      {
-        destination = "${cidrhost(var.network_cidr, 1)}/32"
-      },
-      {
-        gateway = cidrhost(var.network_cidr, 1)
-      }
-    ]
-  }) : ""
+  omni_worker_nat_route_doc = var.enable_nat_gateway ? join("\n---\n", [
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "DHCPv4Config"
+      name       = "eth0"
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "LinkConfig"
+      name       = "eth0"
+      up         = true
+      routes = [
+        {
+          destination = "${cidrhost(var.network_cidr, 1)}/32"
+        },
+        {
+          gateway = cidrhost(var.network_cidr, 1)
+        }
+      ]
+    })
+  ]) : ""
 
   omni_karpenter_user_data = {
     for group_name, _ in var.worker_groups : group_name => join("\n---\n", compact([
