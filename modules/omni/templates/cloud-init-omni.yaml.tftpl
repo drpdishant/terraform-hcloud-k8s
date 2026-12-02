@@ -170,6 +170,8 @@ write_files:
             - --advertised-kubernetes-proxy-url=https://$${OMNI_PUBLIC_IP}:8100/
             - --private-key-source=file:///etc/omni/omni.asc
             - --sqlite-storage-path=/var/lib/omni/omni.db
+            - --etcd-embedded=true
+            - --etcd-embedded-db-path=/var/lib/omni/etcd
             - --event-sink-port=8091
             - --initial-users=${omni_admin_email}
             - --eula-accept-name=Admin
