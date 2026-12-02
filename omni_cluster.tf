@@ -167,18 +167,18 @@ resource "omni_config_patch" "cilium_cni" {
 
   name    = "hcloud-cilium-cni"
   cluster = omni_cluster.this[0].name
-  data = yamlencode({
-    cluster = {
-      network = {
-        cni = {
-          name = "none"
-        }
-      }
-      proxy = {
-        disabled = true
-      }
-    }
-  })
+  data = join("\n---\n", [
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeFlannelCNIConfig"
+      "$patch"   = "delete"
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeProxyConfig"
+      "$patch"   = "delete"
+    }),
+  ])
 }
 
 resource "omni_machine_set" "controlplane" {
