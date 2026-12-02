@@ -426,13 +426,11 @@ data "helm_template" "omni_karpenter" {
 }
 
 locals {
-  omni_karpenter_docs = local.enable_omni_karpenter ? [
-    for raw in split("\n---\n", data.helm_template.omni_karpenter[0].manifest) :
-    try(yamldecode(raw), null)
-  ] : []
-
   omni_karpenter_patched_yaml = local.enable_omni_karpenter ? join("\n---\n", [
-    for doc in local.omni_karpenter_docs : yamlencode(
+    for doc in [
+      for raw in split("\n---\n", data.helm_template.omni_karpenter[0].manifest) :
+      try(yamldecode(raw), null)
+      ] : yamlencode(
       try(doc.kind, "") == "Deployment" && try(doc.metadata.name, "") == "karpenter-provider-hetzner" ? merge(doc, {
         spec = merge(doc.spec, {
           template = merge(doc.spec.template, {
