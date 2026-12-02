@@ -232,11 +232,12 @@ resource "omni_cluster_wait" "this" {
 data "helm_template" "omni_cilium" {
   count = local.use_omni_provider && var.omni_talos_cni == "cilium" ? 1 : 0
 
-  name       = "cilium"
-  repository = "https://helm.cilium.io/"
-  chart      = "cilium"
-  version    = var.cilium_version
-  namespace  = "kube-system"
+  name         = "cilium"
+  repository   = "https://helm.cilium.io/"
+  chart        = "cilium"
+  version      = var.cilium_version
+  namespace    = "kube-system"
+  kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
 
   values = [yamlencode({
     ipam = {
@@ -281,10 +282,11 @@ resource "omni_kubernetes_manifest" "cilium" {
 data "helm_template" "omni_hcloud_ccm" {
   count = local.use_omni_provider && var.enable_hcloud_ccm ? 1 : 0
 
-  name       = "hcloud-cloud-controller-manager"
-  repository = "https://charts.hetzner.cloud"
-  chart      = "hcloud-cloud-controller-manager"
-  namespace  = "kube-system"
+  name         = "hcloud-cloud-controller-manager"
+  repository   = "https://charts.hetzner.cloud"
+  chart        = "hcloud-cloud-controller-manager"
+  namespace    = "kube-system"
+  kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
 
   set {
     name  = "networking.enabled"
@@ -301,10 +303,11 @@ data "helm_template" "omni_hcloud_ccm" {
 data "helm_template" "omni_hcloud_csi" {
   count = local.use_omni_provider && var.enable_hcloud_ccm ? 1 : 0
 
-  name       = "hcloud-csi"
-  repository = "https://charts.hetzner.cloud"
-  chart      = "hcloud-csi"
-  namespace  = "kube-system"
+  name         = "hcloud-csi"
+  repository   = "https://charts.hetzner.cloud"
+  chart        = "hcloud-csi"
+  namespace    = "kube-system"
+  kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
 
   set {
     name  = "controller.tolerations[0].key"
@@ -521,6 +524,7 @@ data "helm_template" "omni_karpenter" {
   chart        = "karpenter-provider-hetzner"
   version      = module.karpenter_worker[0].helm_chart_version
   namespace    = "kube-system"
+  kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
   include_crds = true
   values       = [module.karpenter_worker[0].helm_values_yaml]
 }
