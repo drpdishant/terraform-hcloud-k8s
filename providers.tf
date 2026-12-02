@@ -50,8 +50,6 @@ terraform {
   }
 }
 
-provider "helm" {}
-
 provider "hcloud" {
   token = var.hcloud_token
 }
