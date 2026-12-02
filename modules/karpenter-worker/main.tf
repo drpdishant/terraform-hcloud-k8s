@@ -137,9 +137,40 @@ locals {
       })
     ]
   ]))
+  secrets_yaml = join("\n---\n", concat(
+    [
+      yamlencode({
+        apiVersion = "v1"
+        kind       = "Secret"
+        metadata = {
+          name      = "hcloud-token"
+          namespace = "kube-system"
+        }
+        type = "Opaque"
+        stringData = {
+          token = var.hcloud_token
+        }
+      })
+    ],
+    [
+      for group_name, ud in var.group_user_data : yamlencode({
+        apiVersion = "v1"
+        kind       = "Secret"
+        metadata = {
+          name      = "karpenter-userdata-${group_name}"
+          namespace = "kube-system"
+        }
+        type = "Opaque"
+        stringData = {
+          userData = ud
+        }
+      })
+    ]
+  ))
 }
 
 resource "null_resource" "karpenter" {
+  count = var.omni_cluster_name == "" ? 1 : 0
   triggers = {
     main_tf_sha       = filesha256("${path.module}/main.tf")
     helm_values_sha   = sha256(local.helm_values_yaml)
@@ -268,6 +299,33 @@ resource "null_resource" "karpenter" {
 
       printf '%s' "$POOLS_YAML_B64" | base64 -d | kubectl apply -f -
     EOT
+  }
+
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["bash", "-c"]
+    command     = <<-EOT
+      set -euo pipefail
+      TOKEN="${self.triggers.hcloud_token}"
+      NET_ID="${self.triggers.network_id}"
+      if [ -z "$TOKEN" ] || [ -z "$NET_ID" ]; then
+        exit 0
+      fi
+      SERVER_IDS=$(curl -sf -H "Authorization: Bearer $TOKEN" "https://api.hetzner.cloud/v1/servers?label_selector=karpenter.sh/nodeclaim,!managed-by" | jq -r --arg net "$NET_ID" '.servers[] | select(.private_net[]?.network == ($net | tonumber)) | .id' 2>/dev/null || true)
+      for sid in $SERVER_IDS; do
+        echo "Deleting Karpenter-provisioned Hetzner server $sid..."
+        curl -sf -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.hetzner.cloud/v1/servers/$sid" >/dev/null || true
+      done
+    EOT
+  }
+}
+
+resource "null_resource" "karpenter_omni_destroy_cleanup" {
+  count = var.omni_cluster_name != "" ? 1 : 0
+
+  triggers = {
+    network_id   = var.network_id
+    hcloud_token = var.hcloud_token
   }
 
   provisioner "local-exec" {

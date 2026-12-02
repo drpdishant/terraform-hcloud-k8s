@@ -376,7 +376,9 @@ module "karpenter_worker" {
     omni_cluster_wait.this,
     omni_machine_class.karpenter,
     omni_machine_set.karpenter,
-    null_resource.omni_hcloud_addons,
+    omni_kubernetes_manifest.hcloud_ccm,
+    omni_kubernetes_manifest.hcloud_csi,
+    null_resource.omni_flannel_patch,
     null_resource.cilium,
     null_resource.control_plane_nat,
   ]

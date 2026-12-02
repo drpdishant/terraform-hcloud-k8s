@@ -43,8 +43,14 @@ terraform {
       source  = "siderolabs/omni"
       version = "~> 0.1.0"
     }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.12"
+    }
   }
 }
+
+provider "helm" {}
 
 provider "hcloud" {
   token = var.hcloud_token
