@@ -87,12 +87,36 @@ variable "enable_hcloud_ccm" {
   default     = true
 }
 
+variable "use_vswitch" {
+  description = "Bridge Robot servers into hcloud_network via vSwitch. Set false when using KubeSpan over public IPs."
+  type        = bool
+  default     = true
+}
+
+variable "enable_kubespan" {
+  description = "Enable Talos KubeSpan WireGuard mesh and cluster discovery"
+  type        = bool
+  default     = false
+}
+
+variable "kubespan_mtu" {
+  description = "MTU for the Talos KubeSpan WireGuard interface"
+  type        = number
+  default     = 1420
+}
+
+variable "kubespan_advertise_kubernetes_networks" {
+  description = "Advertise Kubernetes pod/service networks over KubeSpan"
+  type        = bool
+  default     = false
+}
+
 variable "robot_servers" {
   description = "Map of Hetzner Robot dedicated servers to onboard onto the Talos cluster"
   type = map(object({
     server_number = number
     public_ip     = string
-    private_ip    = string
+    private_ip    = optional(string, "")
     interface     = optional(string, "eth0")
     target_disk   = optional(string, "/dev/nvme0n1")
     labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })

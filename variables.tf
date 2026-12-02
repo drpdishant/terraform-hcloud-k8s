@@ -339,6 +339,24 @@ variable "enable_talos_disk_encryption" {
   default     = false
 }
 
+variable "enable_kubespan" {
+  description = "Enable Talos KubeSpan WireGuard mesh (UDP 51820) and cluster discovery across nodes"
+  type        = bool
+  default     = false
+}
+
+variable "kubespan_mtu" {
+  description = "MTU for the Talos KubeSpan WireGuard interface (e.g., 1420 default, or 1320 when combined with vSwitch 1400 and CNI VXLAN)"
+  type        = number
+  default     = 1420
+}
+
+variable "kubespan_advertise_kubernetes_networks" {
+  description = "Advertise Kubernetes pod/service networks over KubeSpan (useful when nodes span NAT or non-vSwitch bare-metal)"
+  type        = bool
+  default     = false
+}
+
 variable "karpenter_placement_group_strategy" {
   description = "Hetzner placement group strategy for Karpenter HCloudNodeClass ('none' or 'spread'; note karpenter-provider-hetzner v3.1.0 has a label bug with 'spread')"
   type        = string
@@ -357,9 +375,15 @@ variable "db_password" {
 }
 
 variable "enable_robot_workers" {
-  description = "Enable onboarding Hetzner Robot dedicated servers onto the Talos cluster via vSwitch"
+  description = "Enable onboarding Hetzner Robot dedicated servers onto the Talos cluster"
   type        = bool
   default     = false
+}
+
+variable "robot_use_vswitch" {
+  description = "Bridge Hetzner Robot servers into hcloud_network via vSwitch (10.0.2.0/24). Set false to join via public IP + KubeSpan (requires enable_kubespan = true)."
+  type        = bool
+  default     = true
 }
 
 variable "robot_username" {
@@ -401,11 +425,11 @@ variable "robot_talos_schematic_id" {
 }
 
 variable "robot_servers" {
-  description = "Map of Hetzner Robot dedicated servers to flash with Talos and join via vSwitch"
+  description = "Map of Hetzner Robot dedicated servers to flash with Talos and join the cluster"
   type = map(object({
     server_number = number
     public_ip     = string
-    private_ip    = string
+    private_ip    = optional(string, "")
     interface     = optional(string, "eth0")
     target_disk   = optional(string, "/dev/nvme0n1")
     labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })

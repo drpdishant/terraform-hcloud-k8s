@@ -41,13 +41,16 @@ module "worker" {
   worker_volume_ids = {
     for k, v in hcloud_volume.worker_vol : k => v.id
   }
-  talos_version                = var.talos_version
-  talos_machine_secrets        = !var.omni_only && var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
-  network_cidr                 = var.network_cidr
-  subnetwork_cidr              = var.subnetwork_cidr
-  enable_public_ipv4           = !var.enable_nat_gateway
-  enable_hcloud_ccm            = var.enable_hcloud_ccm
-  enable_talos_disk_encryption = var.enable_talos_disk_encryption
+  talos_version                          = var.talos_version
+  talos_machine_secrets                  = !var.omni_only && var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
+  network_cidr                           = var.network_cidr
+  subnetwork_cidr                        = var.subnetwork_cidr
+  enable_public_ipv4                     = !var.enable_nat_gateway
+  enable_hcloud_ccm                      = var.enable_hcloud_ccm
+  enable_talos_disk_encryption           = var.enable_talos_disk_encryption
+  enable_kubespan                        = var.enable_kubespan
+  kubespan_mtu                           = var.kubespan_mtu
+  kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
 }
 
 # Worker Node Server Instances

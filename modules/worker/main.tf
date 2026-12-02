@@ -58,35 +58,44 @@ data "talos_machine_configuration" "worker" {
       {
         machine = merge(
           {
-            network = {
-              interfaces = concat(
-                [
-                  merge(
+            network = merge(
+              {
+                interfaces = concat(
+                  [
+                    merge(
+                      {
+                        interface = "eth0"
+                        dhcp      = true
+                      },
+                      var.enable_public_ipv4 ? {} : {
+                        routes = [
+                          {
+                            network = "0.0.0.0/0"
+                            gateway = cidrhost(var.network_cidr, 1)
+                          },
+                          {
+                            network = "${cidrhost(var.network_cidr, 1)}/32"
+                          }
+                        ]
+                      }
+                    )
+                  ],
+                  var.enable_public_ipv4 ? [
                     {
-                      interface = "eth0"
+                      interface = "eth1"
                       dhcp      = true
-                    },
-                    var.enable_public_ipv4 ? {} : {
-                      routes = [
-                        {
-                          network = "0.0.0.0/0"
-                          gateway = cidrhost(var.network_cidr, 1)
-                        },
-                        {
-                          network = "${cidrhost(var.network_cidr, 1)}/32"
-                        }
-                      ]
                     }
-                  )
-                ],
-                var.enable_public_ipv4 ? [
-                  {
-                    interface = "eth1"
-                    dhcp      = true
-                  }
-                ] : []
-              )
-            }
+                  ] : []
+                )
+              },
+              var.enable_kubespan ? {
+                kubespan = {
+                  enabled                     = true
+                  mtu                         = var.kubespan_mtu
+                  advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
+                }
+              } : {}
+            )
           },
           var.enable_talos_disk_encryption ? {
             systemDiskEncryption = {
@@ -101,11 +110,22 @@ data "talos_machine_configuration" "worker" {
             }
           } : {}
         )
-        cluster = var.enable_hcloud_ccm ? {
-          externalCloudProvider = {
-            enabled = true
-          }
-        } : {}
+        cluster = merge(
+          var.enable_hcloud_ccm ? {
+            externalCloudProvider = {
+              enabled = true
+            }
+          } : {},
+          var.enable_kubespan ? {
+            discovery = {
+              enabled = true
+              registries = {
+                kubernetes = { disabled = false }
+                service    = { disabled = false }
+              }
+            }
+          } : {}
+        )
       }
     )),
     yamlencode(merge(
@@ -144,13 +164,16 @@ locals {
           taints           = g.taints
           }) : (
           var.enable_omni ? templatefile("${path.module}/templates/cloud-init-talos-worker.yaml.tftpl", {
-            cluster_name     = var.cluster_name
-            cluster_token    = var.cluster_token
-            load_balancer_ip = var.load_balancer_ip
-            enable_omni      = var.enable_omni
-            omni_ip          = var.omni_ip
-            labels           = g.labels
-            taints           = g.talos_taints
+            cluster_name                           = var.cluster_name
+            cluster_token                          = var.cluster_token
+            load_balancer_ip                       = var.load_balancer_ip
+            enable_omni                            = var.enable_omni
+            omni_ip                                = var.omni_ip
+            labels                                 = g.labels
+            taints                                 = g.talos_taints
+            enable_kubespan                        = var.enable_kubespan
+            kubespan_mtu                           = var.kubespan_mtu
+            kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
             }) : join("\n---\n", [
             for doc in split("\n---\n", data.talos_machine_configuration.worker[group_name].machine_configuration) :
             doc if !strcontains(doc, "kind: KubeFlannelCNIConfig") && !strcontains(doc, "kind: KubeProxyConfig")

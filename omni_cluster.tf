@@ -135,6 +135,33 @@ resource "omni_config_patch" "cp_nat" {
   })
 }
 
+resource "omni_config_patch" "kubespan" {
+  count = local.use_omni_provider && var.enable_kubespan ? 1 : 0
+
+  name    = "hcloud-kubespan"
+  cluster = omni_cluster.this[0].name
+  data = yamlencode({
+    machine = {
+      network = {
+        kubespan = {
+          enabled                     = true
+          mtu                         = var.kubespan_mtu
+          advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
+        }
+      }
+    }
+    cluster = {
+      discovery = {
+        enabled = true
+        registries = {
+          kubernetes = { disabled = false }
+          service    = { disabled = false }
+        }
+      }
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -177,7 +204,8 @@ resource "omni_cluster_wait" "this" {
     omni_config_patch.network,
     omni_config_patch.kubenode,
     omni_config_patch.etcd,
-    omni_config_patch.cp_nat
+    omni_config_patch.cp_nat,
+    omni_config_patch.kubespan
   ]
 }
 

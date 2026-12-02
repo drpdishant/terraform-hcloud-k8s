@@ -83,3 +83,21 @@ variable "enable_cp_nat_gateway" {
   type        = bool
   default     = false
 }
+
+variable "enable_kubespan" {
+  description = "Enable Talos KubeSpan WireGuard mesh and cluster discovery"
+  type        = bool
+  default     = false
+}
+
+variable "kubespan_mtu" {
+  description = "MTU for the Talos KubeSpan WireGuard interface"
+  type        = number
+  default     = 1420
+}
+
+variable "kubespan_advertise_kubernetes_networks" {
+  description = "Advertise Kubernetes pod/service networks over KubeSpan"
+  type        = bool
+  default     = false
+}

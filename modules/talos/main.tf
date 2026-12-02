@@ -33,18 +33,27 @@ data "talos_machine_configuration" "controlplane" {
         machine = merge(
           {
             certSANs = [var.load_balancer_ip]
-            network = {
-              interfaces = [
-                {
-                  interface = "eth0"
-                  dhcp      = true
-                },
-                {
-                  interface = "eth1"
-                  dhcp      = true
+            network = merge(
+              {
+                interfaces = [
+                  {
+                    interface = "eth0"
+                    dhcp      = true
+                  },
+                  {
+                    interface = "eth1"
+                    dhcp      = true
+                  }
+                ]
+              },
+              var.enable_kubespan ? {
+                kubespan = {
+                  enabled                     = true
+                  mtu                         = var.kubespan_mtu
+                  advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
                 }
-              ]
-            }
+              } : {}
+            )
           },
           var.enable_cp_nat_gateway ? {
             sysctls = {
@@ -64,11 +73,22 @@ data "talos_machine_configuration" "controlplane" {
             }
           } : {}
         )
-        cluster = var.enable_hcloud_ccm ? {
-          externalCloudProvider = {
-            enabled = true
-          }
-        } : {}
+        cluster = merge(
+          var.enable_hcloud_ccm ? {
+            externalCloudProvider = {
+              enabled = true
+            }
+          } : {},
+          var.enable_kubespan ? {
+            discovery = {
+              enabled = true
+              registries = {
+                kubernetes = { disabled = false }
+                service    = { disabled = false }
+              }
+            }
+          } : {}
+        )
       }
     )),
     yamlencode(merge(
@@ -92,12 +112,15 @@ locals {
 
   user_data = [
     for i in range(var.server_count) : var.enable_omni ? templatefile("${path.module}/templates/cloud-init-talos-server.yaml.tftpl", {
-      cluster_name     = var.cluster_name
-      cluster_token    = var.cluster_token
-      load_balancer_ip = var.load_balancer_ip
-      enable_omni      = var.enable_omni
-      omni_ip          = var.omni_ip
-      node_index       = i
+      cluster_name                           = var.cluster_name
+      cluster_token                          = var.cluster_token
+      load_balancer_ip                       = var.load_balancer_ip
+      enable_omni                            = var.enable_omni
+      omni_ip                                = var.omni_ip
+      node_index                             = i
+      enable_kubespan                        = var.enable_kubespan
+      kubespan_mtu                           = var.kubespan_mtu
+      kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
       }) : join("\n---\n", [
       local.controlplane_config,
       yamlencode({

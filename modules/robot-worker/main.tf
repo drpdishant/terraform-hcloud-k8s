@@ -1,12 +1,12 @@
 locals {
-  effective_vswitch_id = var.vswitch_id > 0 ? var.vswitch_id : hetznerrobot_vswitch.this[0].id
+  effective_vswitch_id = var.use_vswitch ? (var.vswitch_id > 0 ? var.vswitch_id : hetznerrobot_vswitch.this[0].id) : 0
   vswitch_gateway      = cidrhost(var.vswitch_subnet_cidr, 1)
 
   server_metadata = {
     for name, s in var.robot_servers : name => {
       server_number = s.server_number
       public_ip     = s.public_ip
-      private_ip    = strcontains(s.private_ip, "/") ? s.private_ip : "${s.private_ip}/24"
+      private_ip    = s.private_ip != "" ? (strcontains(s.private_ip, "/") ? s.private_ip : "${s.private_ip}/24") : ""
       interface     = s.interface
       target_disk   = s.target_disk
       labels        = merge(s.labels, { "hcloud/node-group" = "robot-${name}" })
@@ -25,7 +25,7 @@ resource "hetznerrobot_ssh_key" "robot" {
 }
 
 resource "hetznerrobot_vswitch" "this" {
-  count = var.vswitch_id == 0 ? 1 : 0
+  count = var.use_vswitch && var.vswitch_id == 0 ? 1 : 0
 
   name              = "${var.cluster_prefix}-vswitch"
   vlan              = var.vswitch_vlan
@@ -34,6 +34,8 @@ resource "hetznerrobot_vswitch" "this" {
 }
 
 resource "hcloud_network_subnet" "robot_vswitch" {
+  count = var.use_vswitch ? 1 : 0
+
   network_id   = var.k8s_network_id
   type         = "vswitch"
   network_zone = "eu-central"
@@ -126,45 +128,73 @@ data "talos_machine_configuration" "robot_worker" {
     yamlencode(merge(
       {
         machine = {
-          network = {
-            interfaces = [
-              {
-                interface = each.value.interface
-                dhcp      = true
-                vlans = [
+          network = merge(
+            {
+              interfaces = [
+                merge(
                   {
-                    vlanId    = var.vswitch_vlan
-                    mtu       = 1400
-                    addresses = [each.value.private_ip]
-                    routes = [
+                    interface = each.value.interface
+                    dhcp      = true
+                  },
+                  var.use_vswitch ? {
+                    vlans = [
                       {
-                        network = var.k8s_network_cidr
-                        gateway = local.vswitch_gateway
+                        vlanId    = var.vswitch_vlan
+                        mtu       = 1400
+                        addresses = [each.value.private_ip]
+                        routes = [
+                          {
+                            network = var.k8s_network_cidr
+                            gateway = local.vswitch_gateway
+                          }
+                        ]
                       }
                     ]
-                  }
-                ]
+                  } : {}
+                )
+              ]
+            },
+            var.enable_kubespan ? {
+              kubespan = {
+                enabled                     = true
+                mtu                         = var.kubespan_mtu
+                advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
               }
-            ]
-          }
+            } : {}
+          )
         }
       },
-      var.enable_hcloud_ccm ? {
-        cluster = {
-          externalCloudProvider = {
-            enabled = true
-          }
-        }
+      (var.enable_hcloud_ccm || var.enable_kubespan) ? {
+        cluster = merge(
+          var.enable_hcloud_ccm ? {
+            externalCloudProvider = {
+              enabled = true
+            }
+          } : {},
+          var.enable_kubespan ? {
+            discovery = {
+              enabled = true
+              registries = {
+                kubernetes = { disabled = false }
+                service    = { disabled = false }
+              }
+            }
+          } : {}
+        )
       } : {}
     )),
     yamlencode(merge(
-      {
-        apiVersion = "v1alpha1"
-        kind       = "KubeNodeConfig"
-        nodeIP = {
-          validSubnets = [var.vswitch_subnet_cidr]
-        }
-      },
+      merge(
+        {
+          apiVersion = "v1alpha1"
+          kind       = "KubeNodeConfig"
+        },
+        var.use_vswitch ? {
+          nodeIP = {
+            validSubnets = [var.vswitch_subnet_cidr]
+          }
+        } : {}
+      ),
       length(each.value.labels) > 0 ? { labels = each.value.labels } : {},
       length(each.value.talos_taints) > 0 ? { taints = each.value.talos_taints } : {}
     ))

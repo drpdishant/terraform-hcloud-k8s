@@ -146,6 +146,17 @@ resource "hcloud_firewall" "k8s_fw" {
     source_ips = ["0.0.0.0/0", "::/0"]
   }
 
+  # Talos KubeSpan WireGuard Mesh (UDP Port 51820)
+  dynamic "rule" {
+    for_each = var.enable_kubespan ? [1] : []
+    content {
+      direction  = "in"
+      protocol   = "udp"
+      port       = "51820"
+      source_ips = ["0.0.0.0/0", "::/0"]
+    }
+  }
+
   # Allow all internal traffic within the private network CIDR
   rule {
     direction  = "in"

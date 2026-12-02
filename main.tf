@@ -115,21 +115,24 @@ module "talos" {
   count  = !var.omni_only && var.k8s_distro == "talos" ? 1 : 0
   source = "./modules/talos"
 
-  load_balancer_id                   = hcloud_load_balancer.k8s_lb[0].id
-  server_count                       = var.server_count
-  cluster_prefix                     = local.cluster_prefix
-  cluster_name                       = var.cluster_name
-  cluster_token                      = local.k8s_cluster_token
-  load_balancer_ip                   = hcloud_load_balancer.k8s_lb[0].ipv4
-  enable_omni                        = local.is_omni_talos
-  omni_ip                            = var.enable_omni ? module.omni[0].public_ip : var.omni_endpoint
-  talos_version                      = var.talos_version
-  k8s_data_volume_ids                = [for v in hcloud_volume.k8s_data_vol : v.id]
-  allow_scheduling_on_control_planes = length(var.worker_groups) == 0
-  subnetwork_cidr                    = var.subnetwork_cidr
-  enable_hcloud_ccm                  = var.enable_hcloud_ccm
-  enable_talos_disk_encryption       = var.enable_talos_disk_encryption
-  enable_cp_nat_gateway              = var.enable_nat_gateway && var.nat_gateway_mode == "control_plane"
+  load_balancer_id                       = hcloud_load_balancer.k8s_lb[0].id
+  server_count                           = var.server_count
+  cluster_prefix                         = local.cluster_prefix
+  cluster_name                           = var.cluster_name
+  cluster_token                          = local.k8s_cluster_token
+  load_balancer_ip                       = hcloud_load_balancer.k8s_lb[0].ipv4
+  enable_omni                            = local.is_omni_talos
+  omni_ip                                = var.enable_omni ? module.omni[0].public_ip : var.omni_endpoint
+  talos_version                          = var.talos_version
+  k8s_data_volume_ids                    = [for v in hcloud_volume.k8s_data_vol : v.id]
+  allow_scheduling_on_control_planes     = length(var.worker_groups) == 0
+  subnetwork_cidr                        = var.subnetwork_cidr
+  enable_hcloud_ccm                      = var.enable_hcloud_ccm
+  enable_talos_disk_encryption           = var.enable_talos_disk_encryption
+  enable_cp_nat_gateway                  = var.enable_nat_gateway && var.nat_gateway_mode == "control_plane"
+  enable_kubespan                        = var.enable_kubespan
+  kubespan_mtu                           = var.kubespan_mtu
+  kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
 }
 
 # Sidero Omni Submodule Call

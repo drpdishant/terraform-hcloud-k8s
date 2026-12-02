@@ -85,7 +85,9 @@ robot_servers = {
 }
 ```
 
-Set Robot Webservice credentials via `HETZNER_ROBOT_USER` / `HETZNER_ROBOT_PASSWORD` (or `robot_username` / `robot_password` tfvars). When `enable_robot_workers = true`, Terraform automatically creates the vSwitch + Cloud network bridge, boots each Robot server into Rescue System, flashes `metal-amd64.raw.zst`, and applies the Talos worker configuration via `talos_machine_configuration_apply`.
+Set Robot Webservice credentials via `HETZNER_ROBOT_USER` / `HETZNER_ROBOT_PASSWORD` (or `robot_username` / `robot_password` tfvars). When `enable_robot_workers = true`, Terraform automatically creates the vSwitch + Cloud network bridge (when `robot_use_vswitch = true`, default), boots each Robot server into Rescue System, flashes `metal-amd64.raw.zst`, and applies the Talos worker configuration via `talos_machine_configuration_apply`.
+
+> **Without vSwitch (`robot_use_vswitch = false` + `enable_kubespan = true`)**: Omit `private_ip` in `robot_servers` and set `enable_kubespan = true` (and `kubespan_advertise_kubernetes_networks = true` if Cloud workers are behind NAT). Keep `robot_use_vswitch = true` when Cloud and Robot are in the same Hetzner region and workers are behind NAT so Robot ↔ Worker traffic stays on the private network instead of traversing the NAT gateway.
 
 ---
 

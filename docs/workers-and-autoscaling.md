@@ -71,7 +71,7 @@ flowchart TD
 - Scales each group between `min_count` and `max_count`.
 
 ### Option B: Karpenter Hetzner Provider (`worker_autoscaler_provider = "karpenter"`)
-- Deployed by [`modules/karpenter-worker/`](../modules/karpenter-worker/) via Helm (`oci://ghcr.io/stubbi/charts/karpenter-provider-hetzner`, default `v3.1.0`).
+- Deployed by [`modules/karpenter-worker/`](../modules/karpenter-worker/) via Helm (`oci://ghcr.io/stubbi/charts/karpenter-provider-hetzner`, default `v3.1.0`) for standalone/K3s/RKE2 clusters, or rendered via `data.helm_template.omni_karpenter` and deployed as ordered `omni_kubernetes_manifest` groups (`karpenter` weight `300`, `karpenter-pools` weight `350`, `omni-karpenter-gc` weight `400`) in [`omni_cluster.tf`](../omni_cluster.tf) when `omni_endpoint` + `omni_service_account_key` are configured.
 - Creates a `karpenter-userdata-<group>` Secret, an `HCloudNodeClass` (`karpenter.hetzner.cloud/v1` with `enablePublicIPv4 = !var.enable_nat_gateway`, `enablePublicIPv6: false`, `placementGroupStrategy = var.karpenter_placement_group_strategy`, and `imageSelector` matching `os`, `version`, `arch`, and `schematic`), and a `NodePool` (`karpenter.sh/v1`) per worker group supporting `fallback_node_types`.
 - Note: `karpenter_placement_group_strategy` defaults to `"none"` because `karpenter-provider-hetzner` `v3.1.0` rejects placement group creation with `invalid input in field 'labels'` when set to `"spread"`.
 - Example test configs: [`tests/configs/talos-karpenter.tfvars`](../tests/configs/talos-karpenter.tfvars) and [`tests/configs/rke2-karpenter.tfvars`](../tests/configs/rke2-karpenter.tfvars).

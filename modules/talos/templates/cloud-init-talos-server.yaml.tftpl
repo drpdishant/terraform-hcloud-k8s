@@ -12,6 +12,12 @@ machine:
     interfaces:
       - interface: eth0
         dhcp: true
+%{ if enable_kubespan ~}
+    kubespan:
+      enabled: true
+      mtu: ${kubespan_mtu}
+      advertiseKubernetesNetworks: ${kubespan_advertise_kubernetes_networks}
+%{ endif ~}
 %{ if enable_omni ~}
   registrations:
     - account: default
@@ -24,4 +30,13 @@ cluster:
   network:
     cni:
       name: custom
+%{ if enable_kubespan ~}
+  discovery:
+    enabled: true
+    registries:
+      kubernetes:
+        disabled: false
+      service:
+        disabled: false
+%{ endif ~}
   token: "${cluster_token}"

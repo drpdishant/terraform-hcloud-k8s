@@ -26,6 +26,14 @@ To run worker nodes without public IPv4/IPv6 addresses (`enablePublicIPv4 = fals
 
 In both modes, [`modules/worker/main.tf`](../modules/worker/main.tf) injects explicit `eth0` routes (`0.0.0.0/0 -> 10.0.0.1` and `10.0.0.1/32` link route) because Hetzner's private-network DHCP server does not advertise a default gateway.
 
+### Talos KubeSpan Mesh (`enable_kubespan = true`)
+
+Set `enable_kubespan = true` to enable Talos KubeSpan WireGuard mesh (`51820/udp`, automatically opened in `hcloud_firewall.k8s_fw`) and `cluster.discovery` across both standalone Talos (`modules/talos`, `modules/worker`, `modules/robot-worker`) and Omni-managed clusters (`omni_config_patch.kubespan` in [`omni_cluster.tf`](../omni_cluster.tf)):
+
+- `kubespan_mtu` (default `1420`): Adjust to `1370` or `1320` if combining KubeSpan with Hetzner vSwitch (`1400` MTU) and CNI VXLAN encapsulation.
+- `kubespan_advertise_kubernetes_networks` (default `false`): Enable when pod/service CIDRs need to traverse KubeSpan directly (e.g., cross-region or non-vSwitch bare-metal nodes).
+- `robot_use_vswitch` (default `true`): Keep `true` for same-region Robot ↔ NAT-only Cloud worker direct private routing (`10.0.2.0/24 <-> 10.0.1.0/24`); set `false` with `enable_kubespan = true` to onboard Robot servers over public IPs without a vSwitch.
+
 ### Enabling Talos in `terraform.tfvars`:
 ```hcl
 k8s_distro   = "talos"
@@ -86,7 +94,7 @@ omni_admin_email    = "admin@omni.internal" # Initial admin login email
 - **Load Balancer Frontend**: Dedicated `hcloud_load_balancer.omni_lb` (`lb11`) serving all TCP/HTTPS/gRPC ports (`443`, `8090`, `8091`, `8100`, `8443`) over private IP (`use_private_ip = true`), plus optional `omni_domain` custom DNS name.
 - **Persistent Primary IP**: `hcloud_primary_ip.omni_ipv4` (`auto_delete = false`) keeps the WireGuard UDP (`50180/udp`) IP identical across `omni_server` rotations.
 - **Server Instance**: `hcloud_server.omni_server` (`cx23`)
-- **Storage & DB Persistence**: 20GB persistent Hetzner Cloud Volume (`hcloud_volume.omni_data_vol`) mounted at `/var/lib/omni` storing Omni SQLite DB (`/var/lib/omni/omni.db`), Dex SQLite DB (`/var/lib/omni/data/dex.db`), and GPG encryption key (`/var/lib/omni/config/omni.asc`) — preserved across `omni_server` rotations.
+- **Storage & DB Persistence**: 20GB persistent Hetzner Cloud Volume (`hcloud_volume.omni_data_vol`) mounted at `/var/lib/omni` storing Omni SQLite DB (`/var/lib/omni/data/omni.db`, mounted as `/var/lib/omni/omni.db` inside the container), Omni embedded etcd database (`--etcd-embedded=true`, `/var/lib/omni/data/etcd`, mounted as `/var/lib/omni/etcd`), Dex SQLite DB (`/var/lib/omni/data/dex.db`), and GPG encryption key (`/var/lib/omni/config/omni.asc`, optionally pinned via `omni_gpg_private_key`) — preserved across `omni_server` rotations.
 - **Container Stack**: `ghcr.io/siderolabs/omni:v1.13.3` + `ghcr.io/dexidp/dex:v2.41.1` managed via Docker Compose
 - **Web Console URL**: `https://<OMNI_LB_IP_OR_DOMAIN>` (remains unchanged on instance rotation)
 - **Network Ports**:
@@ -313,9 +321,15 @@ When an Omni management plane is already running (e.g., deployed separately with
 Provide `omni_endpoint` and `omni_service_account_key` (generated via `omnictl serviceaccount create terraform`). The module will:
 1. Create an `omni_join_token` (or reuse `omni_join_token` if provided) and fetch per-node SideroLink `user_data` via `data.omni_machine_join_config` (automatically injecting `TrustedRootsConfig` via `data.tls_certificate` when `omni_insecure_skip_tls_verify = true`).
 2. Provision the Hetzner Cloud control plane and static worker VMs with those join configs.
-3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply `omni_config_patch` (`hcloud-ccm`, `hcloud-kubenode-ip`, `hcloud-etcd-subnet`, and `hcloud-cp-nat-forward` when `enable_nat_gateway = true`), assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
-4. Pin `kube-flannel` VXLAN to the private network (`--iface-can-reach=10.0.0.1`) and deploy `hcloud-cloud-controller-manager`, `hcloud-csi`, and `control-plane-nat-gateway` (when `nat_gateway_mode = "control_plane"`).
-5. When `enable_worker_autoscaler = true` and `worker_autoscaler_provider = "karpenter"`, create `omni_machine_class` + `Unlimited` `omni_machine_set` per worker group, inject `DHCPv4Config` + `LinkConfig` NAT routes on `eth0` for private workers (`enable_nat_gateway = true`), deploy `karpenter-provider-hetzner` (`HCloudNodeClass` + `NodePool`), and deploy the `omni-karpenter-gc` CronJob (`kube-system`) to automatically clean up scaled-down Karpenter machines in Omni.
+3. Wait for each machine (`omni_machine_wait`), create the `omni_cluster`, apply `omni_config_patch` (`hcloud-ccm`, `hcloud-kubenode-ip`, `hcloud-etcd-subnet`, and `hcloud-cp-nat-forward` when `enable_nat_gateway = true` and `nat_gateway_mode = "control_plane"`), assign nodes (`omni_machine_set` / `omni_machine_set_node`), and wait for cluster readiness (`omni_cluster_wait`).
+4. Deploy cluster bootstrap addons as ordered `omni_kubernetes_manifest` groups (`mode = "full"`) in [`omni_cluster.tf`](../omni_cluster.tf):
+   - `hcloud-ccm` (`weight = 100`): `Secret/hcloud` + `hcloud-cloud-controller-manager` (`networking.enabled = true`, `HCLOUD_NETWORK_ROUTES_ENABLED = "false"`).
+   - `hcloud-csi` (`weight = 200`): `hcloud-csi` with control-plane tolerations.
+   - `null_resource.omni_flannel_patch` (`depends_on = [omni_cluster_wait.this]`): pins `ds/kube-flannel` VXLAN to the private network (`--iface-can-reach=<net_gateway_ip>`), and [`nat_gateway.tf`](../nat_gateway.tf) deploys `control-plane-nat-gateway` when `nat_gateway_mode = "control_plane"`.
+5. When `enable_worker_autoscaler = true` and `worker_autoscaler_provider = "karpenter"`, [`omni_cluster.tf`](../omni_cluster.tf) creates `omni_machine_class` + `Unlimited` `omni_machine_set` per worker group, applies `omni_config_patch.karpenter_nat_route` (`DHCPv4Config` + `LinkConfig` routes on `eth0` for private workers when `enable_nat_gateway = true`), renders `karpenter-provider-hetzner` (`data.helm_template.omni_karpenter`), and deploys ordered `omni_kubernetes_manifest` groups:
+   - `karpenter` (`weight = 300`): `Secret/hcloud-token`, `Secret/karpenter-userdata-*` (with `omni_machine_join_config`, `TrustedRootsConfig`, and NAT `eth0` routes), and `karpenter-provider-hetzner` patched with `hostNetwork = true` and `dnsPolicy = "Default"`.
+   - `karpenter-pools` (`weight = 350`): `HCloudNodeClass` and `NodePool` manifests from [`modules/karpenter-worker/`](../modules/karpenter-worker/).
+   - `omni-karpenter-gc` (`weight = 400`): `CronJob/omni-karpenter-gc` (`*/1 * * * *`, `hostNetwork = true`, `dnsPolicy = "ClusterFirstWithHostNet"`, scheduled on control planes) to automatically clean up stale Karpenter machines in Omni.
 
 ```hcl
 module "k8s_cluster" {
