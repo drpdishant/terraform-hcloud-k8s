@@ -73,22 +73,11 @@ data "talos_machine_configuration" "controlplane" {
             }
           } : {}
         )
-        cluster = merge(
-          var.enable_hcloud_ccm ? {
-            externalCloudProvider = {
-              enabled = true
-            }
-          } : {},
-          var.enable_kubespan ? {
-            discovery = {
-              enabled = true
-              registries = {
-                kubernetes = { disabled = false }
-                service    = { disabled = false }
-              }
-            }
-          } : {}
-        )
+        cluster = var.enable_hcloud_ccm ? {
+          externalCloudProvider = {
+            enabled = true
+          }
+        } : {}
       }
     )),
     yamlencode(merge(

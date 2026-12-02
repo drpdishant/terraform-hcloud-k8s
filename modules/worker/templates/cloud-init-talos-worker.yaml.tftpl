@@ -40,13 +40,4 @@ cluster:
   network:
     cni:
       name: custom
-%{ if enable_kubespan ~}
-  discovery:
-    enabled: true
-    registries:
-      kubernetes:
-        disabled: false
-      service:
-        disabled: false
-%{ endif ~}
   token: "${cluster_token}"

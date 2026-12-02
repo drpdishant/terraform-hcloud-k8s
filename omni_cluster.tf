@@ -150,15 +150,6 @@ resource "omni_config_patch" "kubespan" {
         }
       }
     }
-    cluster = {
-      discovery = {
-        enabled = true
-        registries = {
-          kubernetes = { disabled = false }
-          service    = { disabled = false }
-        }
-      }
-    }
   })
 }
 

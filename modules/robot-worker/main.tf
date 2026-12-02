@@ -164,23 +164,12 @@ data "talos_machine_configuration" "robot_worker" {
           )
         }
       },
-      (var.enable_hcloud_ccm || var.enable_kubespan) ? {
-        cluster = merge(
-          var.enable_hcloud_ccm ? {
-            externalCloudProvider = {
-              enabled = true
-            }
-          } : {},
-          var.enable_kubespan ? {
-            discovery = {
-              enabled = true
-              registries = {
-                kubernetes = { disabled = false }
-                service    = { disabled = false }
-              }
-            }
-          } : {}
-        )
+      var.enable_hcloud_ccm ? {
+        cluster = {
+          externalCloudProvider = {
+            enabled = true
+          }
+        }
       } : {}
     )),
     yamlencode(merge(
