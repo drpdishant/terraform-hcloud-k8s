@@ -430,8 +430,8 @@ locals {
     for doc in [
       for raw in split("\n---\n", data.helm_template.omni_karpenter[0].manifest) :
       try(yamldecode(raw), null)
-      ] : yamlencode(
-      try(doc.kind, "") == "Deployment" && try(doc.metadata.name, "") == "karpenter-provider-hetzner" ? merge(doc, {
+      ] : (
+      try(doc.kind, "") == "Deployment" && try(doc.metadata.name, "") == "karpenter-provider-hetzner" ? yamlencode(merge(doc, {
         spec = merge(doc.spec, {
           template = merge(doc.spec.template, {
             spec = merge(doc.spec.template.spec, {
@@ -440,7 +440,7 @@ locals {
             })
           })
         })
-      }) : doc
+      })) : yamlencode(doc)
     )
     if doc != null
   ]) : ""
