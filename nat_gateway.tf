@@ -177,6 +177,8 @@ spec:
               while true; do
                 iptables -t nat -C POSTROUTING -s "$NETWORK_CIDR" -o "\$PUB_IF" -j MASQUERADE 2>/dev/null || \
                   iptables -t nat -A POSTROUTING -s "$NETWORK_CIDR" -o "\$PUB_IF" -j MASQUERADE
+                ip rule show | grep -qE "^32400:.*to $NETWORK_CIDR iif \$PUB_IF lookup main" || \
+                  ip rule add pref 32400 iif "\$PUB_IF" to "$NETWORK_CIDR" lookup main 2>/dev/null || true
                 sleep 30
               done
           securityContext:
