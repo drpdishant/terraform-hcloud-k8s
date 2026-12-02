@@ -162,6 +162,25 @@ resource "omni_config_patch" "kubespan" {
   })
 }
 
+resource "omni_config_patch" "cilium_cni" {
+  count = local.use_omni_provider && var.omni_talos_cni == "cilium" ? 1 : 0
+
+  name    = "hcloud-cilium-cni"
+  cluster = omni_cluster.this[0].name
+  data = yamlencode({
+    cluster = {
+      network = {
+        cni = {
+          name = "none"
+        }
+      }
+      proxy = {
+        disabled = true
+      }
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -205,7 +224,57 @@ resource "omni_cluster_wait" "this" {
     omni_config_patch.kubenode,
     omni_config_patch.etcd,
     omni_config_patch.cp_nat,
-    omni_config_patch.kubespan
+    omni_config_patch.kubespan,
+    omni_config_patch.cilium_cni
+  ]
+}
+
+data "helm_template" "omni_cilium" {
+  count = local.use_omni_provider && var.omni_talos_cni == "cilium" ? 1 : 0
+
+  name       = "cilium"
+  repository = "https://helm.cilium.io/"
+  chart      = "cilium"
+  version    = var.cilium_version
+  namespace  = "kube-system"
+
+  values = [yamlencode({
+    ipam = {
+      mode = "kubernetes"
+    }
+    operator = {
+      replicas = var.server_count >= 2 ? 2 : 1
+    }
+    kubeProxyReplacement = true
+    cgroup = {
+      autoMount = {
+        enabled = false
+      }
+      hostRoot = "/sys/fs/cgroup"
+    }
+    securityContext = {
+      capabilities = {
+        ciliumAgent      = ["CHOWN", "KILL", "NET_ADMIN", "NET_RAW", "IPC_LOCK", "SYS_ADMIN", "SYS_RESOURCE", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+        cleanCiliumState = ["NET_ADMIN", "SYS_ADMIN", "SYS_RESOURCE"]
+      }
+    }
+    k8sServiceHost = "127.0.0.1"
+    k8sServicePort = 7445
+  })]
+}
+
+resource "omni_kubernetes_manifest" "cilium" {
+  count = local.use_omni_provider && var.omni_talos_cni == "cilium" ? 1 : 0
+
+  cluster = omni_cluster.this[0].name
+  name    = "cilium"
+  weight  = 50
+  mode    = "full"
+  data    = data.helm_template.omni_cilium[0].manifest
+
+  depends_on = [
+    omni_cluster.this,
+    omni_config_patch.cilium_cni,
   ]
 }
 
@@ -277,7 +346,10 @@ resource "omni_kubernetes_manifest" "hcloud_ccm" {
     data.helm_template.omni_hcloud_ccm[0].manifest,
   ])
 
-  depends_on = [omni_cluster.this]
+  depends_on = [
+    omni_cluster.this,
+    omni_kubernetes_manifest.cilium,
+  ]
 }
 
 resource "omni_kubernetes_manifest" "hcloud_csi" {
@@ -293,7 +365,7 @@ resource "omni_kubernetes_manifest" "hcloud_csi" {
 }
 
 resource "null_resource" "omni_flannel_patch" {
-  count = local.use_omni_provider && var.enable_hcloud_ccm ? 1 : 0
+  count = local.use_omni_provider && var.enable_hcloud_ccm && var.omni_talos_cni == "flannel" ? 1 : 0
 
   triggers = {
     cluster_name   = omni_cluster.this[0].name

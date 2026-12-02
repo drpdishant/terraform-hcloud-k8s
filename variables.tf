@@ -293,6 +293,16 @@ variable "cilium_version" {
   default     = "1.20.5"
 }
 
+variable "omni_talos_cni" {
+  description = "CNI used for Omni-managed Talos clusters ('flannel' or 'cilium')"
+  type        = string
+  default     = "flannel"
+  validation {
+    condition     = contains(["flannel", "cilium"], var.omni_talos_cni)
+    error_message = "omni_talos_cni must be 'flannel' or 'cilium'."
+  }
+}
+
 variable "enable_nat_gateway" {
   description = "Enable NAT gateway egress routing (0.0.0.0/0) so worker nodes can run without public IPv4 addresses"
   type        = bool
