@@ -105,24 +105,27 @@ resource "hcloud_server" "omni_server" {
   }
 
   user_data = templatefile("${path.module}/templates/cloud-init-omni.yaml.tftpl", {
-    omni_account_id      = random_uuid.omni_account_id.result
-    omni_volume_id       = hcloud_volume.omni_data_vol.id
-    cluster_prefix       = var.cluster_prefix
-    subnet_cidr          = var.subnetwork_cidr
-    omni_endpoint        = local.omni_endpoint
-    omni_lb_ip           = hcloud_floating_ip.omni_fip.ip_address
-    omni_primary_ip      = hcloud_primary_ip.omni_ipv4.ip_address
-    omni_domain          = var.omni_domain
-    letsencrypt_email    = var.letsencrypt_email
-    tls_cert_pem         = tls_self_signed_cert.omni_tls.cert_pem
-    tls_key_pem          = tls_private_key.omni_tls.private_key_pem
-    gpg_key_pem          = var.omni_gpg_private_key != "" ? var.omni_gpg_private_key : tls_private_key.omni_gpg.private_key_pem
-    has_explicit_gpg_key = var.omni_gpg_private_key != ""
-    omni_auth_provider   = var.omni_auth_provider
-    omni_admin_email     = var.omni_admin_email
-    omni_admin_password  = local.admin_password
-    omni_auth0_domain    = var.omni_auth0_domain
-    omni_auth0_client_id = var.omni_auth0_client_id
+    omni_account_id           = random_uuid.omni_account_id.result
+    omni_volume_id            = hcloud_volume.omni_data_vol.id
+    cluster_prefix            = var.cluster_prefix
+    subnet_cidr               = var.subnetwork_cidr
+    omni_endpoint             = local.omni_endpoint
+    omni_lb_ip                = hcloud_floating_ip.omni_fip.ip_address
+    omni_primary_ip           = hcloud_primary_ip.omni_ipv4.ip_address
+    omni_domain               = var.omni_domain
+    letsencrypt_email         = var.letsencrypt_email
+    tls_cert_pem              = tls_self_signed_cert.omni_tls.cert_pem
+    tls_key_pem               = tls_private_key.omni_tls.private_key_pem
+    gpg_key_pem               = var.omni_gpg_private_key != "" ? var.omni_gpg_private_key : tls_private_key.omni_gpg.private_key_pem
+    has_explicit_gpg_key      = var.omni_gpg_private_key != ""
+    omni_auth_provider        = var.omni_auth_provider
+    omni_admin_email          = var.omni_admin_email
+    omni_admin_password       = local.admin_password
+    omni_auth0_domain         = var.omni_auth0_domain
+    omni_auth0_client_id      = var.omni_auth0_client_id
+    omni_github_client_id     = var.omni_github_client_id
+    omni_github_client_secret = var.omni_github_client_secret
+    omni_github_orgs          = var.omni_github_orgs
   })
 
   lifecycle {

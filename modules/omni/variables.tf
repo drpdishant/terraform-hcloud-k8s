@@ -84,6 +84,28 @@ variable "omni_auth0_client_id" {
   default     = ""
 }
 
+variable "omni_github_client_id" {
+  description = "GitHub OAuth App Client ID for Omni Dex OIDC connector (leave empty to disable)"
+  type        = string
+  default     = ""
+}
+
+variable "omni_github_client_secret" {
+  description = "GitHub OAuth App Client Secret for Omni Dex OIDC connector (leave empty to disable)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "omni_github_orgs" {
+  description = "Optional GitHub organizations and teams allowed to log in via Omni Dex"
+  type = list(object({
+    name  = string
+    teams = optional(list(string), [])
+  }))
+  default = []
+}
+
 variable "omni_only" {
   description = "Skip automatic SideroLink init-token extraction (tokens can be created manually from the Omni UI)"
   type        = bool

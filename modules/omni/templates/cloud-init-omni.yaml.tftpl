@@ -52,6 +52,29 @@ write_files:
           redirectURIs:
             - https://${omni_endpoint}/oidc/consume
             - https://${omni_endpoint}/auth/oidc/callback
+%{ if omni_github_client_id != "" && omni_github_client_secret != "" ~}
+
+      connectors:
+        - type: github
+          id: github
+          name: GitHub
+          config:
+            clientID: ${omni_github_client_id}
+            clientSecret: ${omni_github_client_secret}
+            redirectURI: https://${omni_endpoint}:8443/callback
+%{ if length(omni_github_orgs) > 0 ~}
+            orgs:
+%{ for org in omni_github_orgs ~}
+              - name: ${org.name}
+%{ if length(org.teams) > 0 ~}
+                teams:
+%{ for team in org.teams ~}
+                  - ${team}
+%{ endfor ~}
+%{ endif ~}
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
 
       staticPasswords:
         - email: "${omni_admin_email}"

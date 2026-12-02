@@ -140,24 +140,27 @@ module "omni" {
   count  = var.enable_omni || var.omni_only ? 1 : 0
   source = "./modules/omni"
 
-  cluster_prefix       = local.cluster_prefix
-  location             = var.location
-  omni_server_type     = var.omni_server_type
-  os_image             = var.os_image
-  ssh_key_id           = hcloud_ssh_key.main.id
-  firewall_id          = hcloud_firewall.k8s_fw.id
-  network_id           = hcloud_network.k8s_net.id
-  subnetwork_cidr      = var.subnetwork_cidr
-  omni_volume_size     = var.omni_volume_size
-  omni_auth_provider   = var.omni_auth_provider
-  omni_admin_email     = var.omni_admin_email
-  omni_admin_password  = var.omni_admin_password
-  omni_gpg_private_key = var.omni_gpg_private_key
-  omni_auth0_domain    = var.omni_auth0_domain
-  omni_auth0_client_id = var.omni_auth0_client_id
-  omni_only            = var.omni_only
-  omni_domain          = var.omni_domain
-  letsencrypt_email    = var.letsencrypt_email
+  cluster_prefix            = local.cluster_prefix
+  location                  = var.location
+  omni_server_type          = var.omni_server_type
+  os_image                  = var.os_image
+  ssh_key_id                = hcloud_ssh_key.main.id
+  firewall_id               = hcloud_firewall.k8s_fw.id
+  network_id                = hcloud_network.k8s_net.id
+  subnetwork_cidr           = var.subnetwork_cidr
+  omni_volume_size          = var.omni_volume_size
+  omni_auth_provider        = var.omni_auth_provider
+  omni_admin_email          = var.omni_admin_email
+  omni_admin_password       = var.omni_admin_password
+  omni_gpg_private_key      = var.omni_gpg_private_key
+  omni_auth0_domain         = var.omni_auth0_domain
+  omni_auth0_client_id      = var.omni_auth0_client_id
+  omni_github_client_id     = var.omni_github_client_id
+  omni_github_client_secret = var.omni_github_client_secret
+  omni_github_orgs          = var.omni_github_orgs
+  omni_only                 = var.omni_only
+  omni_domain               = var.omni_domain
+  letsencrypt_email         = var.letsencrypt_email
 
   depends_on = [hcloud_network_subnet.k8s_subnet]
 }
