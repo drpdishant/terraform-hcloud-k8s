@@ -774,3 +774,41 @@ resource "omni_kubernetes_manifest" "omni_karpenter_gc" {
     omni_machine_set.karpenter,
   ]
 }
+
+data "helm_template" "omni_flux_operator" {
+  count = local.use_omni_provider && var.enable_flux_operator ? 1 : 0
+
+  name         = "flux-operator"
+  repository   = "oci://ghcr.io/controlplaneio-fluxcd/charts"
+  chart        = "flux-operator"
+  version      = var.flux_operator_version != "" ? trimprefix(var.flux_operator_version, "v") : null
+  namespace    = var.flux_operator_namespace
+  include_crds = true
+  kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
+}
+
+resource "omni_kubernetes_manifest" "flux_operator" {
+  count = local.use_omni_provider && var.enable_flux_operator ? 1 : 0
+
+  cluster = omni_cluster.this[0].name
+  name    = "flux-operator"
+  weight  = 500
+  mode    = "full"
+  data = join("\n---\n", [
+    yamlencode({
+      apiVersion = "v1"
+      kind       = "Namespace"
+      metadata = {
+        name = var.flux_operator_namespace
+      }
+    }),
+    data.helm_template.omni_flux_operator[0].manifest,
+  ])
+
+  depends_on = [
+    omni_cluster.this,
+    omni_kubernetes_manifest.cilium,
+    omni_kubernetes_manifest.hcloud_ccm,
+    omni_kubernetes_manifest.hcloud_csi,
+  ]
+}

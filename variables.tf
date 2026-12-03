@@ -315,6 +315,24 @@ variable "cilium_version" {
   default     = "1.20.5"
 }
 
+variable "enable_flux_operator" {
+  description = "Deploy controlplaneio-fluxcd/flux-operator as an omni_kubernetes_manifest on Omni-managed Talos clusters"
+  type        = bool
+  default     = false
+}
+
+variable "flux_operator_version" {
+  description = "Optional Helm chart version for oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator (latest if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "flux_operator_namespace" {
+  description = "Kubernetes namespace where flux-operator is deployed"
+  type        = string
+  default     = "flux-system"
+}
+
 variable "omni_talos_cni" {
   description = "CNI used for Omni-managed Talos clusters ('flannel' or 'cilium')"
   type        = string

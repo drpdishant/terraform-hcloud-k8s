@@ -22,13 +22,15 @@ When `enable_omni = false` (standalone mode), this module automatically:
 To run worker nodes without public IPv4/IPv6 addresses (`enablePublicIPv4 = false`), set `enable_nat_gateway = true` and choose a `nat_gateway_mode`:
 
 - **`nat_gateway_mode = "dedicated"`** (default): Provisions a dedicated `nat-gw` Ubuntu VM (`10.0.1.254`) with `iptables` `MASQUERADE` and sets `hcloud_network_route.nat_egress` (`0.0.0.0/0 -> 10.0.1.254`).
-- **`nat_gateway_mode = "control_plane"`**: Reuses the existing control plane nodes (no extra NAT VM), sets `net.ipv4.ip_forward = 1` on Talos control planes, deploys `DaemonSet/control-plane-nat-gateway` in `kube-system`, and routes `0.0.0.0/0` to `k8s_server[0]`'s private IP.
+- **`nat_gateway_mode = "control_plane"`**: Reuses the existing control plane nodes (no extra NAT VM), sets `net.ipv4.ip_forward = 1` on Talos control planes, deploys `DaemonSet/control-plane-nat-gateway` in `kube-system`, and routes `0.0.0.0/0` to `k8s_server[0]`'s private IP. `DaemonSet/control-plane-nat-gateway` enforces two networking rules on each control plane node ([`nat_gateway.tf`](../nat_gateway.tf)):
+  - **Outbound SNAT**: `iptables -t nat -A POSTROUTING -s 10.0.0.0/16 -o <PUB_IF> -j MASQUERADE`
+  - **KubeSpan Return-Traffic Bypass**: `ip rule add pref 32400 iif <PUB_IF> to 10.0.0.0/16 lookup main` (runs before KubeSpan's `pref 32500` `fwmark 0x40/0x60 -> table 180` rule so NAT return packets arriving on `eth0` route back out `eth1` instead of being blackholed into an un-established `kubespan` tunnel)
 
 In both modes, [`modules/worker/main.tf`](../modules/worker/main.tf) injects explicit `eth0` routes (`0.0.0.0/0 -> 10.0.0.1` and `10.0.0.1/32` link route) because Hetzner's private-network DHCP server does not advertise a default gateway.
 
 ### Talos KubeSpan Mesh (`enable_kubespan = true`)
 
-Set `enable_kubespan = true` to enable Talos KubeSpan WireGuard mesh (`51820/udp`, automatically opened in `hcloud_firewall.k8s_fw`) and `cluster.discovery` across both standalone Talos (`modules/talos`, `modules/worker`, `modules/robot-worker`) and Omni-managed clusters (`omni_config_patch.kubespan` in [`omni_cluster.tf`](../omni_cluster.tf)):
+Set `enable_kubespan = true` to enable Talos KubeSpan WireGuard mesh (`51820/udp`, automatically opened in `hcloud_firewall.k8s_fw`) across both standalone Talos (`modules/talos`, `modules/worker`, `modules/robot-worker`) and Omni-managed clusters (`omni_config_patch.kubespan` in [`omni_cluster.tf`](../omni_cluster.tf)):
 
 - `kubespan_mtu` (default `1420`): Adjust to `1370` or `1320` if combining KubeSpan with Hetzner vSwitch (`1400` MTU) and CNI VXLAN encapsulation.
 - `kubespan_advertise_kubernetes_networks` (default `false`): Enable when pod/service CIDRs need to traverse KubeSpan directly (e.g., cross-region or non-vSwitch bare-metal nodes).
@@ -331,6 +333,7 @@ Provide `omni_endpoint` and `omni_service_account_key` (generated via `omnictl s
    - `karpenter` (`weight = 300`): `Secret/hcloud-token`, `Secret/karpenter-userdata-*` (with `omni_machine_join_config`, `TrustedRootsConfig`, and NAT `eth0` routes), and `karpenter-provider-hetzner` patched with `hostNetwork = true` and `dnsPolicy = "Default"`.
    - `karpenter-pools` (`weight = 350`): `HCloudNodeClass` and `NodePool` manifests from [`modules/karpenter-worker/`](../modules/karpenter-worker/).
    - `omni-karpenter-gc` (`weight = 400`): `CronJob/omni-karpenter-gc` (`*/1 * * * *`, `hostNetwork = true`, `dnsPolicy = "ClusterFirstWithHostNet"`, scheduled on control planes) to automatically clean up stale Karpenter machines in Omni.
+   - `flux-operator` (`weight = 500`, when `enable_flux_operator = true`): deploys `oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator` (plus `Namespace/${flux_operator_namespace}`) into `flux-system`.
 
 ```hcl
 module "k8s_cluster" {
