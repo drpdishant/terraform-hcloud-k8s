@@ -262,7 +262,7 @@ resource "omni_kubernetes_manifest" "cilium" {
   name    = "cilium"
   weight  = 50
   mode    = "full"
-  data    = data.helm_template.omni_cilium[0].manifest
+  data    = sensitive(data.helm_template.omni_cilium[0].manifest)
 
   depends_on = [
     omni_cluster.this,
@@ -323,7 +323,7 @@ resource "omni_kubernetes_manifest" "hcloud_ccm" {
   name    = "hcloud-ccm"
   weight  = 100
   mode    = "full"
-  data = join("\n---\n", [
+  data = sensitive(join("\n---\n", [
     yamlencode({
       apiVersion = "v1"
       kind       = "Secret"
@@ -338,7 +338,7 @@ resource "omni_kubernetes_manifest" "hcloud_ccm" {
       }
     }),
     data.helm_template.omni_hcloud_ccm[0].manifest,
-  ])
+  ]))
 
   depends_on = [
     omni_cluster.this,
@@ -353,7 +353,7 @@ resource "omni_kubernetes_manifest" "hcloud_csi" {
   name    = "hcloud-csi"
   weight  = 200
   mode    = "full"
-  data    = data.helm_template.omni_hcloud_csi[0].manifest
+  data    = sensitive(data.helm_template.omni_hcloud_csi[0].manifest)
 
   depends_on = [omni_kubernetes_manifest.hcloud_ccm]
 }
@@ -612,10 +612,10 @@ resource "omni_kubernetes_manifest" "karpenter" {
   name    = "karpenter"
   weight  = 300
   mode    = "full"
-  data = join("\n---\n", [
+  data = sensitive(join("\n---\n", [
     module.karpenter_worker[0].secrets_yaml,
     local.omni_karpenter_patched_yaml,
-  ])
+  ]))
 
   depends_on = [
     omni_kubernetes_manifest.hcloud_ccm,
@@ -632,7 +632,7 @@ resource "omni_kubernetes_manifest" "karpenter_pools" {
   name    = "karpenter-pools"
   weight  = 350
   mode    = "full"
-  data    = module.karpenter_worker[0].node_classes_and_pools_yaml
+  data    = sensitive(module.karpenter_worker[0].node_classes_and_pools_yaml)
 
   depends_on = [omni_kubernetes_manifest.karpenter]
 }
@@ -794,7 +794,7 @@ resource "omni_kubernetes_manifest" "flux_operator" {
   name    = "flux-operator"
   weight  = 500
   mode    = "full"
-  data = join("\n---\n", [
+  data = sensitive(join("\n---\n", [
     yamlencode({
       apiVersion = "v1"
       kind       = "Namespace"
@@ -803,7 +803,7 @@ resource "omni_kubernetes_manifest" "flux_operator" {
       }
     }),
     data.helm_template.omni_flux_operator[0].manifest,
-  ])
+  ]))
 
   depends_on = [
     omni_cluster.this,
