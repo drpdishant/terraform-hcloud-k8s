@@ -131,3 +131,8 @@ output "robot_workers" {
     nodes      = module.robot_worker[0].robot_nodes
   } : null
 }
+
+output "talos_snapshot_id" {
+  description = "Hetzner Cloud snapshot/image ID for Talos Linux (either var.talos_image or auto-built imager_image.talos[0].image_id)"
+  value       = !var.omni_only && var.k8s_distro == "talos" ? (var.talos_image != "" ? var.talos_image : try(imager_image.talos[0].image_id, null)) : null
+}
