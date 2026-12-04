@@ -262,7 +262,7 @@ resource "omni_config_patch" "robot" {
   selector = {
     machine_set = omni_machine_set.robot[each.key].id
   }
-  data = join("\n---\n", [
+  data = join("\n---\n", compact([
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "HostnameConfig"
@@ -286,16 +286,8 @@ resource "omni_config_patch" "robot" {
         }
       } : {}
     )),
-    yamlencode(merge(
-      {
-        machine = {
-          install = {
-            disk  = each.value.target_disk
-            image = "factory.talos.dev/installer/${local.omni_robot_schematic_id}:${var.talos_version}"
-          }
-        }
-      },
-      local.omni_robot_use_vswitch ? {
+    local.omni_robot_use_vswitch ? yamlencode({
+      machine = {
         network = {
           interfaces = [
             {
@@ -317,9 +309,9 @@ resource "omni_config_patch" "robot" {
             }
           ]
         }
-      } : {}
-    )),
-  ])
+      }
+    }) : "",
+  ]))
 }
 
 resource "omni_cluster_wait" "this" {
