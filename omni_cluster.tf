@@ -364,11 +364,18 @@ resource "omni_cluster_wait" "this" {
   count = local.use_omni_provider ? 1 : 0
 
   cluster = omni_cluster.this[0].name
-  machine_ids = concat(
+  machine_ids = local.enable_omni_karpenter ? null : concat(
     omni_machine_wait.cp[*].machine_id,
     [for w in omni_machine_wait.worker : w.machine_id],
     [for r in omni_machine_wait.robot : r.machine_id],
   )
+  triggers = local.enable_omni_karpenter ? {
+    static_machine_ids = join(",", sort(concat(
+      omni_machine_wait.cp[*].machine_id,
+      [for w in omni_machine_wait.worker : w.machine_id],
+      [for r in omni_machine_wait.robot : r.machine_id],
+    )))
+  } : null
 
   depends_on = [
     omni_machine_set_node.cp,
