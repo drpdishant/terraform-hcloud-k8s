@@ -149,54 +149,66 @@ data "talos_machine_configuration" "robot_worker" {
   config_patches = [
     yamlencode(merge(
       {
-        machine = {
-          time = {
-            servers = [
-              "ntp1.hetzner.de",
-              "ntp2.hetzner.com",
-              "ntp3.hetzner.net",
-              "time.cloudflare.com"
-            ]
-          }
-          sysctls = {
-            "net.core.somaxconn"          = "65535"
-            "net.core.netdev_max_backlog" = "4096"
-          }
-          network = merge(
-            {
-              interfaces = [
-                merge(
-                  {
-                    interface = each.value.interface
-                    dhcp      = true
-                  },
-                  var.use_vswitch && each.value.private_ip != "" ? {
-                    vlans = [
-                      {
-                        vlanId    = var.vswitch_vlan
-                        mtu       = 1400
-                        addresses = [each.value.private_ip]
-                        routes = [
-                          {
-                            network = var.k8s_network_cidr
-                            gateway = local.vswitch_gateway
-                          }
-                        ]
-                      }
-                    ]
-                  } : {}
-                )
+        machine = merge(
+          {
+            time = {
+              servers = [
+                "ntp1.hetzner.de",
+                "ntp2.hetzner.com",
+                "ntp3.hetzner.net",
+                "time.cloudflare.com"
               ]
-            },
-            var.enable_kubespan ? {
-              kubespan = {
-                enabled                     = true
-                mtu                         = var.kubespan_mtu
-                advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
-              }
-            } : {}
-          )
-        }
+            }
+            sysctls = {
+              "net.core.somaxconn"          = "65535"
+              "net.core.netdev_max_backlog" = "4096"
+            }
+            network = merge(
+              {
+                interfaces = [
+                  merge(
+                    {
+                      interface = each.value.interface
+                      dhcp      = true
+                    },
+                    var.use_vswitch && each.value.private_ip != "" ? {
+                      vlans = [
+                        {
+                          vlanId    = var.vswitch_vlan
+                          mtu       = 1400
+                          addresses = [each.value.private_ip]
+                          routes = [
+                            {
+                              network = var.k8s_network_cidr
+                              gateway = local.vswitch_gateway
+                            }
+                          ]
+                        }
+                      ]
+                    } : {}
+                  )
+                ]
+              },
+              var.enable_kubespan ? {
+                kubespan = {
+                  enabled                     = true
+                  mtu                         = var.kubespan_mtu
+                  advertiseKubernetesNetworks = var.kubespan_advertise_kubernetes_networks
+                }
+              } : {}
+            )
+          },
+          try(each.value.labels["accelerator"], "") == "nvidia" ? {
+            kernel = {
+              modules = [
+                { name = "nvidia" },
+                { name = "nvidia_uvm" },
+                { name = "nvidia_drm" },
+                { name = "nvidia_modeset" },
+              ]
+            }
+          } : {}
+        )
       },
       var.enable_hcloud_ccm ? {
         cluster = {

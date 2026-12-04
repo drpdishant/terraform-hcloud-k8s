@@ -345,6 +345,18 @@ resource "omni_config_patch" "robot" {
         }
       }
     }) : "",
+    try(each.value.labels["accelerator"], "") == "nvidia" ? yamlencode({
+      machine = {
+        kernel = {
+          modules = [
+            { name = "nvidia" },
+            { name = "nvidia_uvm" },
+            { name = "nvidia_drm" },
+            { name = "nvidia_modeset" },
+          ]
+        }
+      }
+    }) : "",
   ]))
 }
 
