@@ -92,6 +92,7 @@ resource "null_resource" "flash_talos" {
       if [ -n "$SSH_PRIV_KEY" ]; then
         printf '%s\n' "$SSH_PRIV_KEY" > "$TMP_DIR/id_key"
         chmod 600 "$TMP_DIR/id_key"
+        ssh-keygen -y -f "$TMP_DIR/id_key" >/dev/null
         SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
       fi
 

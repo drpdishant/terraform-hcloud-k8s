@@ -11,7 +11,7 @@ module "robot_worker" {
   vswitch_vlan                           = var.robot_vswitch_vlan
   vswitch_subnet_cidr                    = var.robot_vswitch_subnet_cidr
   ssh_public_key                         = var.ssh_public_key != "" ? var.ssh_public_key : tls_private_key.cluster_ssh[0].public_key_openssh
-  ssh_private_key                        = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+  ssh_private_key                        = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_openssh : ""
   load_balancer_ip                       = hcloud_load_balancer.k8s_lb[0].ipv4
   talos_version                          = var.talos_version
   talos_schematic_id                     = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
