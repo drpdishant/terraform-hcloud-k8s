@@ -1,6 +1,8 @@
 # Terraform Module for High Availability Kubernetes on Hetzner Cloud
 
-Production-ready Terraform module to deploy High Availability (HA) Kubernetes control plane and autoscaling worker infrastructure on Hetzner Cloud (`hcloud`), supporting **K3s**, **RKE2**, and **Talos Linux** distributions with an optional **Sidero Omni** management platform.
+![Architecture & Enterprise Features](docs/assets/architecture-card.svg)
+
+Production-ready Terraform module to deploy High Availability (HA) Kubernetes control plane and autoscaling worker infrastructure on Hetzner Cloud (`hcloud`) and **Hetzner Robot** bare-metal servers, supporting **K3s**, **RKE2**, and **Talos Linux** distributions with an optional **Sidero Omni** management platform.
 
 ---
 

@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1438" height="602" viewBox="0 0 1438 602" font-family="DejaVu Sans, -apple-system, BlinkMacSystemFont, sans-serif">
+<defs>
+  <linearGradient id="heroGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#0B1120"/>
+    <stop offset="100%" stop-color="#0F172A"/>
+  </linearGradient>
+  <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2DD4BF"/></marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#60A5FA"/></marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#FB7185"/></marker>
+</defs>
+<rect x="0" y="0" width="1438" height="602" rx="14" fill="url(#heroGrad)" stroke="#1E293B" stroke-width="2"/>
+<rect x="0" y="0" width="1438" height="5" rx="3" fill="#0D9488"/>
+<text x="28" y="38" font-size="11" font-weight="bold" letter-spacing="1.4" fill="#5EEAD4">ENTERPRISE KUBERNETES ON HETZNER CLOUD &amp; BARE-METAL ROBOT</text>
+<text x="28" y="70" font-size="25" font-weight="bold" fill="#FFFFFF">terraform-hcloud-k8s  —  Sovereign Multi-Cluster Architecture</text>
+<text x="28" y="94" font-size="12" fill="#94A3B8">Sidero Omni  •  Talos Linux (v1.14+)  •  K3s &amp; RKE2  •  Karpenter  •  Cilium eBPF  •  KubeSpan  •  Flux Operator</text>
+<rect x="28" y="112" width="333.5" height="52" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+<rect x="28" y="122" width="4" height="32" rx="2" fill="#2DD4BF"/>
+<text x="42" y="135" font-size="12" font-weight="bold" fill="#F8FAFC">Zero-SSH Immutable OS</text>
+<text x="42" y="152" font-size="9.6" fill="#94A3B8">Talos mTLS API • Cilium eBPF • ResolverConfig</text>
+<rect x="377.5" y="112" width="333.5" height="52" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+<rect x="377.5" y="122" width="4" height="32" rx="2" fill="#60A5FA"/>
+<text x="391.5" y="135" font-size="12" font-weight="bold" fill="#F8FAFC">Persistent Omni Hub</text>
+<text x="391.5" y="152" font-size="9.6" fill="#94A3B8">20GB Volume (etcd/SQLite/GPG) • Primary IP</text>
+<rect x="727" y="112" width="333.5" height="52" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+<rect x="727" y="122" width="4" height="32" rx="2" fill="#FB7185"/>
+<text x="741" y="135" font-size="12" font-weight="bold" fill="#F8FAFC">Hybrid Cloud + Robot GPU</text>
+<text x="741" y="152" font-size="9.6" fill="#94A3B8">Karpenter + GC • vSwitch or KubeSpan Mesh</text>
+<rect x="1076.5" y="112" width="333.5" height="52" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+<rect x="1076.5" y="122" width="4" height="32" rx="2" fill="#FBBF24"/>
+<text x="1090.5" y="135" font-size="12" font-weight="bold" fill="#F8FAFC">~78% Lower TCO vs. EKS</text>
+<text x="1090.5" y="152" font-size="9.6" fill="#94A3B8">$0 Control Plane • $0 NAT Fee • 20 TB/Node</text>
+<g transform="translate(0, 175)">
+<g transform="translate(16, 107.33333333333331)">
+<rect x="0" y="0" width="253" height="110" rx="10" fill="#1E293B" stroke="#14B8A6" stroke-width="1.8"/>
+<text x="14" y="23" font-size="11" font-weight="bold" letter-spacing="0.7" fill="#5EEAD4">OPERATORS &amp; GITOPS</text>
+<g transform="translate(14, 34)">
+<rect x="0" y="0" width="225" height="62" rx="8" fill="#0F172A" stroke="#2DD4BF" stroke-width="1.4"/>
+<rect x="11" y="14" width="34" height="34" rx="7" fill="#0D9488"/>
+<g transform="translate(16, 19)" color="#FFFFFF"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="7 9 10 12 7 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<text x="54" y="27" font-size="11" font-weight="bold" fill="#F8FAFC">Admin / Flux Operator</text>
+<text x="54" y="43" font-size="9.2" fill="#94A3B8">Omni UI • omnictl • Terraform</text>
+</g>
+</g>
+<g transform="translate(357, 12)">
+<rect x="0" y="0" width="273" height="264" rx="10" fill="#132A2E" stroke="#0D9488" stroke-width="1.8"/>
+<text x="14" y="23" font-size="11" font-weight="bold" letter-spacing="0.7" fill="#5EEAD4">OMNI MANAGEMENT PLANE</text>
+<g transform="translate(14, 34)">
+<rect x="0" y="0" width="245" height="60" rx="8" fill="#0F172A" stroke="#14B8A6" stroke-width="1.4"/>
+<rect x="11" y="13" width="34" height="34" rx="7" fill="#115E59"/>
+<g transform="translate(16, 18)" color="#5EEAD4"><circle cx="5" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 12h4l5-5M11.5 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<text x="54" y="26" font-size="11" font-weight="bold" fill="#F8FAFC">Omni LB (lb11) + TLS</text>
+<text x="54" y="42" font-size="9.2" fill="#94A3B8">:443 :8090 :8100 :8443</text>
+</g>
+<g transform="translate(14, 112)">
+<rect x="0" y="0" width="245" height="60" rx="8" fill="#0F172A" stroke="#14B8A6" stroke-width="1.4"/>
+<rect x="11" y="13" width="34" height="34" rx="7" fill="#115E59"/>
+<g transform="translate(16, 18)" color="#5EEAD4"><rect x="3" y="4" width="18" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="18" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="7" r="1" fill="currentColor"/><circle cx="7" cy="17" r="1" fill="currentColor"/><line x1="11" y1="7" x2="17" y2="7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="17" x2="17" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<text x="54" y="26" font-size="11" font-weight="bold" fill="#F8FAFC">Omni v1.13.3 + Dex OIDC</text>
+<text x="54" y="42" font-size="9.2" fill="#94A3B8">Primary IP (:50180/udp)</text>
+</g>
+<g transform="translate(14, 190)">
+<rect x="0" y="0" width="245" height="60" rx="8" fill="#115E59" stroke="#2DD4BF" stroke-width="1.4"/>
+<rect x="11" y="13" width="34" height="34" rx="7" fill="#0D9488"/>
+<g transform="translate(16, 18)" color="#FFFFFF"><ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" fill="none" stroke="currentColor" stroke-width="2"/></g>
+<text x="54" y="26" font-size="11" font-weight="bold" fill="#F0FDFA">20GB Persistent Volume</text>
+<text x="54" y="42" font-size="9.2" fill="#99F6E4">omni.db • etcd • dex.db • omni.asc</text>
+</g>
+<path d="M 136.5 94 L 136.5 112" fill="none" stroke="#2DD4BF" stroke-width="2"  marker-end="url(#arr-teal)"/>
+<path d="M 136.5 172 L 136.5 190" fill="none" stroke="#2DD4BF" stroke-width="2"  marker-end="url(#arr-teal)"/>
+</g>
+<g transform="translate(718, 38.570354821906164)">
+<rect x="0" y="0" width="300" height="372" rx="10" fill="#172554" stroke="#3B82F6" stroke-width="1.8"/>
+<text x="14" y="23" font-size="11" font-weight="bold" letter-spacing="0.7" fill="#93C5FD">HETZNER CLOUD VPC (10.0.0.0/16)</text>
+<g transform="translate(16, 34)">
+<rect x="0" y="0" width="268" height="60" rx="8" fill="#0F172A" stroke="#3B82F6" stroke-width="1.4"/>
+<rect x="11" y="13" width="34" height="34" rx="7" fill="#1E3A8A"/>
+<g transform="translate(16, 18)" color="#93C5FD"><circle cx="5" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 12h4l5-5M11.5 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<text x="54" y="26" font-size="11" font-weight="bold" fill="#F8FAFC">K8s API Load Balancer (lb11)</text>
+<text x="54" y="42" font-size="9.2" fill="#94A3B8">HTTPS :6443  |  Talos API :50000</text>
+</g>
+<g transform="translate(16, 116)">
+<rect x="0" y="0" width="268" height="68" rx="8" fill="#0F172A" stroke="#3B82F6" stroke-width="1.4"/>
+<rect x="11" y="17" width="34" height="34" rx="7" fill="#2563EB"/>
+<g transform="translate(16, 22)" color="#FFFFFF"><polygon points="12,2 20,6.5 20,17.5 12,22 4,17.5 4,6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="2" x2="12" y2="9" stroke="currentColor" stroke-width="1.8"/><line x1="14.6" y1="13.5" x2="20" y2="17.5" stroke="currentColor" stroke-width="1.8"/><line x1="9.4" y1="13.5" x2="4" y2="17.5" stroke="currentColor" stroke-width="1.8"/></g>
+<text x="54" y="30" font-size="11" font-weight="bold" fill="#F8FAFC">Talos / K3s / RKE2 Control Planes</text>
+<text x="54" y="46" font-size="9.2" fill="#94A3B8">3x HA • Cilium eBPF • CCM/CSI • NAT</text>
+</g>
+<g transform="translate(16, 206)">
+<rect x="0" y="0" width="268" height="68" rx="8" fill="#0F172A" stroke="#14B8A6" stroke-width="1.4"/>
+<rect x="11" y="17" width="34" height="34" rx="7" fill="#0D9488"/>
+<g transform="translate(16, 22)" color="#FFFFFF"><rect x="3" y="11" width="7" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="4" width="7" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 8V4h4M6.5 4l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="54" y="30" font-size="11" font-weight="bold" fill="#F8FAFC">NAT-Only Workers + Karpenter</text>
+<text x="54" y="46" font-size="9.2" fill="#94A3B8">No Public IPv4 • pref 32400 • GC</text>
+</g>
+<g transform="translate(16, 296)">
+<rect x="0" y="0" width="268" height="60" rx="8" fill="#1E3A8A" stroke="#60A5FA" stroke-width="1.4"/>
+<rect x="11" y="13" width="34" height="34" rx="7" fill="#2563EB"/>
+<g transform="translate(16, 18)" color="#FFFFFF"><rect x="2" y="7" width="20" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><line x1="6" y1="12" x2="6" y2="12.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><line x1="10" y1="12" x2="10" y2="12.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><line x1="14" y1="12" x2="14" y2="12.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><line x1="18" y1="12" x2="18" y2="12.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></g>
+<text x="54" y="26" font-size="11" font-weight="bold" fill="#EFF6FF">vSwitch Subnet (10.0.2.0/24)</text>
+<text x="54" y="42" font-size="9.2" fill="#BFDBFE">VLAN 4000 • Direct Private L3</text>
+</g>
+<path d="M 150 94 L 150 116" fill="none" stroke="#60A5FA" stroke-width="2"  marker-end="url(#arr-blue)"/>
+<path d="M 150 184 L 150 206" fill="none" stroke="#2DD4BF" stroke-width="2"  marker-end="url(#arr-teal)"/>
+<rect x="97.25" y="185" width="105.5" height="19" rx="4" fill="#0F172A" stroke="#2DD4BF" stroke-width="1.1"/>
+<text x="150" y="198" font-size="9" font-weight="bold" fill="#2DD4BF" text-anchor="middle">Karpenter / NAT</text>
+<path d="M 150 274 L 150 296" fill="none" stroke="#60A5FA" stroke-width="2"  marker-end="url(#arr-blue)"/>
+</g>
+<g transform="translate(1106, 154.57035482190616)">
+<rect x="0" y="0" width="316" height="198" rx="10" fill="#3B0D18" stroke="#F43F5E" stroke-width="1.8"/>
+<text x="14" y="23" font-size="11" font-weight="bold" letter-spacing="0.7" fill="#FDA4AF">HETZNER ROBOT (BARE-METAL GPU)</text>
+<g transform="translate(14, 34)">
+<rect x="0" y="0" width="288" height="68" rx="8" fill="#0F172A" stroke="#F43F5E" stroke-width="1.4"/>
+<rect x="11" y="17" width="34" height="34" rx="7" fill="#D50C2D"/>
+<g transform="translate(16, 22)" color="#FFFFFF"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="9" width="6" height="6" fill="currentColor" opacity="0.25"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+<text x="54" y="30" font-size="11" font-weight="bold" fill="#F8FAFC">Robot GPU Nodes (GEX45 / GEX130)</text>
+<text x="54" y="46" font-size="9.2" fill="#CBD5E1">Talos + NVIDIA • vLLM / AI Inference</text>
+</g>
+<g transform="translate(14, 122)">
+<rect x="0" y="0" width="288" height="62" rx="8" fill="#4C0519" stroke="#FB7185" stroke-width="1.4"/>
+<rect x="11" y="14" width="34" height="34" rx="7" fill="#BE123C"/>
+<g transform="translate(16, 19)" color="#FFFFFF"><path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6L12 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="54" y="27" font-size="11" font-weight="bold" fill="#FFE4E6">KubeSpan Mesh (Optional)</text>
+<text x="54" y="43" font-size="9.2" fill="#FDA4AF">WireGuard :51820/udp • MTU 1370</text>
+</g>
+<path d="M 158 102 L 158 122" fill="none" stroke="#FB7185" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arr-red)"/>
+</g>
+<path d="M 269 144 L 357 144" fill="none" stroke="#2DD4BF" stroke-width="2"  marker-end="url(#arr-teal)"/>
+<rect x="269.4" y="134" width="87.19999999999999" height="19" rx="4" fill="#0F172A" stroke="#2DD4BF" stroke-width="1.1"/>
+<text x="313" y="147" font-size="9" font-weight="bold" fill="#2DD4BF" text-anchor="middle">HTTPS / OIDC</text>
+<path d="M 269 180.66666666666666 L 279 180.66666666666666 L 279 296 L 640 296 L 640 286.57035482190616 L 718 286.57035482190616" fill="none" stroke="#60A5FA" stroke-width="2"  marker-end="url(#arr-blue)"/>
+<rect x="409.8" y="286" width="99.39999999999999" height="19" rx="4" fill="#0F172A" stroke="#60A5FA" stroke-width="1.1"/>
+<text x="459.5" y="299" font-size="9" font-weight="bold" fill="#60A5FA" text-anchor="middle">:6443 / :50000</text>
+<path d="M 630 144 L 640 144 L 640 162.57035482190616 L 718 162.57035482190616" fill="none" stroke="#2DD4BF" stroke-width="2"  marker-end="url(#arr-teal)"/>
+<rect x="620.15" y="152.57035482190616" width="117.69999999999999" height="19" rx="4" fill="#0F172A" stroke="#2DD4BF" stroke-width="1.1"/>
+<text x="679" y="165.57035482190616" font-size="9" font-weight="bold" fill="#2DD4BF" text-anchor="middle">SideroLink :50180</text>
+<path d="M 1018 286.57035482190616 L 1106 286.57035482190616" fill="none" stroke="#60A5FA" stroke-width="2"  marker-end="url(#arr-blue)"/>
+<rect x="1027.55" y="276.57035482190616" width="68.9" height="19" rx="4" fill="#0F172A" stroke="#60A5FA" stroke-width="1.1"/>
+<text x="1062" y="289.57035482190616" font-size="9" font-weight="bold" fill="#60A5FA" text-anchor="middle">VLAN 4000</text>
+<path d="M 1018 162.57035482190616 L 1028 162.57035482190616 L 1028 220.57035482190616 L 1106 220.57035482190616" fill="none" stroke="#FB7185" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arr-red)"/>
+<rect x="1014.25" y="210.57035482190616" width="105.5" height="19" rx="4" fill="#0F172A" stroke="#FB7185" stroke-width="1.1"/>
+<text x="1067" y="223.57035482190616" font-size="9" font-weight="bold" fill="#FB7185" text-anchor="middle">KubeSpan :51820</text>
+</g>
+</svg>
