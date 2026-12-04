@@ -99,6 +99,11 @@ resource "null_resource" "flash_talos" {
         SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
       fi
 
+      if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+        echo "Talos API already reachable on $ROBOT_IP:50000, skipping Rescue flash."
+        exit 0
+      fi
+
       echo "Waiting for Rescue System SSH on $ROBOT_IP..."
       RESCUE_READY=false
       LAST_ERR=""
