@@ -126,7 +126,7 @@ output "nat_gateway" {
 
 output "robot_workers" {
   description = "Hetzner Robot vSwitch and onboarded dedicated worker node details (null if enable_robot_workers = false or omni_only = true)"
-  value = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && !local.is_omni_talos && length(var.robot_servers) > 0 ? {
+  value = !var.omni_only && var.enable_robot_workers && var.k8s_distro == "talos" && (!local.is_omni_talos || local.use_omni_provider) && length(var.robot_servers) > 0 ? {
     vswitch_id = module.robot_worker[0].vswitch_id
     nodes      = module.robot_worker[0].robot_nodes
   } : null

@@ -37,6 +37,25 @@ data "omni_machine_join_config" "worker" {
   })
 }
 
+locals {
+  enable_omni_robot       = local.use_omni_provider && var.enable_robot_workers && length(var.robot_servers) > 0
+  omni_robot_use_vswitch  = var.robot_use_vswitch && alltrue([for _, s in var.robot_servers : s.private_ip != ""])
+  omni_robot_schematic_id = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
+}
+
+data "omni_machine_join_config" "robot" {
+  for_each = local.enable_omni_robot ? var.robot_servers : {}
+
+  token_id        = var.omni_join_token != "" ? var.omni_join_token : omni_join_token.cluster[0].id
+  use_grpc_tunnel = var.omni_use_grpc_tunnel
+  machine_labels = merge(each.value.labels, {
+    cluster = var.cluster_name
+    role    = "worker"
+    node    = "${local.cluster_prefix}-robot-${each.key}"
+    robot   = each.key
+  })
+}
+
 resource "omni_machine_wait" "cp" {
   count = local.use_omni_provider ? var.server_count : 0
 
@@ -63,6 +82,23 @@ resource "omni_machine_wait" "worker" {
     server_id = hcloud_server.k8s_worker[each.key].id
   }
   remove_on_destroy = true
+}
+
+resource "omni_machine_wait" "robot" {
+  for_each = local.enable_omni_robot ? var.robot_servers : {}
+
+  labels = {
+    cluster = var.cluster_name
+    role    = "worker"
+    node    = "${local.cluster_prefix}-robot-${each.key}"
+  }
+  triggers = {
+    server_number = tostring(each.value.server_number)
+    public_ip     = each.value.public_ip
+  }
+  remove_on_destroy = true
+
+  depends_on = [module.robot_worker]
 }
 
 resource "omni_cluster" "this" {
@@ -202,21 +238,111 @@ resource "omni_machine_set_node" "worker" {
   machine_id  = omni_machine_wait.worker[each.key].machine_id
 }
 
+resource "omni_machine_set" "robot" {
+  for_each = local.enable_omni_robot ? var.robot_servers : {}
+
+  cluster = omni_cluster.this[0].name
+  name    = "robot-${each.key}"
+  role    = "workers"
+}
+
+resource "omni_machine_set_node" "robot" {
+  for_each = local.enable_omni_robot ? var.robot_servers : {}
+
+  cluster     = omni_cluster.this[0].name
+  machine_set = omni_machine_set.robot[each.key].id
+  machine_id  = omni_machine_wait.robot[each.key].machine_id
+}
+
+resource "omni_config_patch" "robot" {
+  for_each = local.enable_omni_robot ? var.robot_servers : {}
+
+  name    = "robot-${each.key}-config"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = omni_machine_set.robot[each.key].id
+  }
+  data = join("\n---\n", [
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "HostnameConfig"
+      auto       = "off"
+      hostname   = "${local.cluster_prefix}-robot-${each.key}"
+    }),
+    yamlencode(merge(
+      {
+        apiVersion = "v1alpha1"
+        kind       = "KubeNodeConfig"
+        nodeIP = {
+          validSubnets = [local.omni_robot_use_vswitch ? var.robot_vswitch_subnet_cidr : "${each.value.public_ip}/32"]
+        }
+      },
+      length(each.value.labels) > 0 ? { labels = merge(each.value.labels, { "hcloud/node-group" = "robot-${each.key}" }) } : { labels = { "hcloud/node-group" = "robot-${each.key}" } },
+      length(each.value.taints) > 0 ? {
+        taints = {
+          for t in each.value.taints :
+          (strcontains(t, "=") ? split("=", t)[0] : split(":", t)[0]) =>
+          (strcontains(t, "=") ? join("=", slice(split("=", t), 1, length(split("=", t)))) : split(":", t)[1])
+        }
+      } : {}
+    )),
+    yamlencode(merge(
+      {
+        machine = {
+          install = {
+            disk  = each.value.target_disk
+            image = "factory.talos.dev/installer/${local.omni_robot_schematic_id}:${var.talos_version}"
+          }
+        }
+      },
+      local.omni_robot_use_vswitch ? {
+        network = {
+          interfaces = [
+            {
+              interface = each.value.interface
+              dhcp      = true
+              vlans = [
+                {
+                  vlanId    = var.robot_vswitch_vlan
+                  mtu       = 1400
+                  addresses = [strcontains(each.value.private_ip, "/") ? each.value.private_ip : "${each.value.private_ip}/24"]
+                  routes = [
+                    {
+                      network = var.network_cidr
+                      gateway = cidrhost(var.robot_vswitch_subnet_cidr, 1)
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      } : {}
+    )),
+  ])
+}
+
 resource "omni_cluster_wait" "this" {
   count = local.use_omni_provider ? 1 : 0
 
-  cluster     = omni_cluster.this[0].name
-  machine_ids = concat(omni_machine_wait.cp[*].machine_id, [for w in omni_machine_wait.worker : w.machine_id])
+  cluster = omni_cluster.this[0].name
+  machine_ids = concat(
+    omni_machine_wait.cp[*].machine_id,
+    [for w in omni_machine_wait.worker : w.machine_id],
+    [for r in omni_machine_wait.robot : r.machine_id],
+  )
 
   depends_on = [
     omni_machine_set_node.cp,
     omni_machine_set_node.worker,
+    omni_machine_set_node.robot,
     omni_config_patch.network,
     omni_config_patch.kubenode,
     omni_config_patch.etcd,
     omni_config_patch.cp_nat,
     omni_config_patch.kubespan,
-    omni_config_patch.cilium_cni
+    omni_config_patch.cilium_cni,
+    omni_config_patch.robot,
   ]
 }
 

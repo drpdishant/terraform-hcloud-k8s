@@ -64,21 +64,37 @@ variable "talos_schematic_id" {
 }
 
 variable "talos_machine_secrets" {
-  description = "Talos machine secrets from module.talos"
+  description = "Talos machine secrets from module.talos (standalone Talos mode)"
   type        = any
   sensitive   = true
+  default     = null
 }
 
 variable "talos_client_configuration" {
-  description = "Talos client configuration from module.talos"
+  description = "Talos client configuration from module.talos (standalone Talos mode)"
   type        = any
   sensitive   = true
+  default     = null
 }
 
 variable "talos_config" {
-  description = "Rendered talosctl YAML configuration for in-place Robot node upgrades"
+  description = "Rendered talosctl YAML configuration for in-place Robot node upgrades (standalone Talos mode)"
   type        = string
   sensitive   = true
+  default     = ""
+}
+
+variable "use_omni" {
+  description = "Onboard Robot servers into Sidero Omni using omni_join_configs instead of standalone Talos config"
+  type        = bool
+  default     = false
+}
+
+variable "omni_join_configs" {
+  description = "Map of Robot server name to rendered Omni SideroLink join configuration YAML"
+  type        = map(string)
+  sensitive   = true
+  default     = {}
 }
 
 variable "enable_hcloud_ccm" {

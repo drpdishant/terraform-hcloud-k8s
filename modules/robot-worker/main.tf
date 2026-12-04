@@ -116,7 +116,7 @@ resource "null_resource" "flash_talos" {
 }
 
 data "talos_machine_configuration" "robot_worker" {
-  for_each = local.server_metadata
+  for_each = var.use_omni ? {} : local.server_metadata
 
   cluster_name     = var.cluster_name
   machine_type     = "worker"
@@ -136,7 +136,7 @@ data "talos_machine_configuration" "robot_worker" {
                     interface = each.value.interface
                     dhcp      = true
                   },
-                  var.use_vswitch ? {
+                  var.use_vswitch && each.value.private_ip != "" ? {
                     vlans = [
                       {
                         vlanId    = var.vswitch_vlan
@@ -208,7 +208,7 @@ locals {
 }
 
 resource "talos_machine_configuration_apply" "this" {
-  for_each = local.server_metadata
+  for_each = var.use_omni ? {} : local.server_metadata
 
   client_configuration        = var.talos_client_configuration
   machine_configuration_input = local.worker_config[each.key]
@@ -222,9 +222,59 @@ resource "talos_machine_configuration_apply" "this" {
   ]
 }
 
+# Apply Omni SideroLink join configuration in maintenance mode for Omni-managed Robot servers
+resource "null_resource" "apply_omni_join_config" {
+  for_each = var.use_omni ? local.server_metadata : {}
+
+  triggers = {
+    activation      = hetznerrobot_boot_rescue.this[each.key].password
+    join_config_sha = sha256(var.omni_join_configs[each.key])
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
+    environment = {
+      ROBOT_IP        = each.value.public_ip
+      TALOS_VERSION   = var.talos_version
+      JOIN_CONFIG_B64 = base64encode(var.omni_join_configs[each.key])
+    }
+    command = <<-EOT
+      set -euo pipefail
+      TMP_DIR=$(mktemp -d)
+      trap 'rm -rf "$TMP_DIR"' EXIT
+
+      if command -v talosctl >/dev/null 2>&1; then
+        TALOSCTL=$(command -v talosctl)
+      else
+        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+        curl -sfL "https://github.com/siderolabs/talos/releases/download/$TALOS_VERSION/talosctl-linux-$ARCH" -o "$TMP_DIR/talosctl"
+        chmod +x "$TMP_DIR/talosctl"
+        TALOSCTL="$TMP_DIR/talosctl"
+      fi
+
+      printf '%s' "$JOIN_CONFIG_B64" | base64 -d > "$TMP_DIR/join-config.yaml"
+
+      echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
+      for i in $(seq 1 60); do
+        if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+          break
+        fi
+        sleep 5
+      done
+
+      $TALOSCTL apply-config --insecure --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" --file "$TMP_DIR/join-config.yaml"
+    EOT
+  }
+
+  depends_on = [
+    null_resource.flash_talos,
+    hcloud_network_subnet.robot_vswitch
+  ]
+}
+
 # In-place Talos OS upgrade for Robot bare-metal workers when talos_version or talos_schematic_id changes
 resource "null_resource" "upgrade_talos" {
-  for_each = local.server_metadata
+  for_each = var.use_omni ? {} : local.server_metadata
 
   triggers = {
     talos_version      = var.talos_version
