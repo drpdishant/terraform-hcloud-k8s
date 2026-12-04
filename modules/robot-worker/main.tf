@@ -379,6 +379,12 @@ resource "null_resource" "apply_omni_join_config" {
         sleep 5
       done
 
+      VER_OUT=$($TALOSCTL --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" version --insecure 2>&1 || true)
+      if echo "$VER_OUT" | grep -qE "tls: certificate required|tls: bad certificate"; then
+        echo "Talos node $ROBOT_IP already configured (mTLS active), skipping insecure join-config apply."
+        exit 0
+      fi
+
       $TALOSCTL apply-config --insecure --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" --file "$TMP_DIR/join-config.yaml"
     EOT
   }
