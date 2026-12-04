@@ -84,7 +84,7 @@ resource "null_resource" "flash_talos" {
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
-      SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
+      SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o IdentitiesOnly=yes -o BatchMode=yes"
       if [ -n "$SSH_PRIV_KEY" ]; then
         printf '%s\n' "$SSH_PRIV_KEY" > "$TMP_DIR/id_key"
         chmod 600 "$TMP_DIR/id_key"
