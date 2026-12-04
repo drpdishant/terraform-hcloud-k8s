@@ -135,6 +135,7 @@ variable "robot_servers" {
     private_ip    = optional(string, "")
     interface     = optional(string, "eth0")
     target_disk   = optional(string, "/dev/nvme0n1")
+    wipe_disks    = optional(list(string), [])
     labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })
     taints        = optional(list(string), ["nvidia.com/gpu=present:NoSchedule"])
   }))

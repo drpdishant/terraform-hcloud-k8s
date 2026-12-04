@@ -9,6 +9,7 @@ locals {
       private_ip    = s.private_ip != "" ? (strcontains(s.private_ip, "/") ? s.private_ip : "${s.private_ip}/24") : ""
       interface     = s.interface
       target_disk   = s.target_disk
+      wipe_disks    = s.wipe_disks
       labels        = merge(s.labels, { "hcloud/node-group" = "robot-${name}" })
       talos_taints = {
         for t in s.taints :
@@ -70,6 +71,7 @@ resource "null_resource" "flash_talos" {
   triggers = {
     activation  = hetznerrobot_boot_rescue.this[each.key].password
     target_disk = each.value.target_disk
+    wipe_disks  = join(",", each.value.wipe_disks)
   }
 
   provisioner "local-exec" {
@@ -77,6 +79,7 @@ resource "null_resource" "flash_talos" {
     environment = {
       ROBOT_IP     = each.value.public_ip
       TARGET_DISK  = each.value.target_disk
+      WIPE_DISKS   = join(" ", each.value.wipe_disks)
       IMAGE_URL    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/metal-amd64.raw.zst"
       SSH_PRIV_KEY = var.ssh_private_key
     }
@@ -112,7 +115,7 @@ resource "null_resource" "flash_talos" {
       fi
 
       echo "Flashing Talos ($IMAGE_URL) to $TARGET_DISK on $ROBOT_IP..."
-      ssh $SSH_OPTS "root@$ROBOT_IP" "set -euo pipefail; wipefs -a '$TARGET_DISK' || true; curl -sfL --retry 3 --retry-delay 5 '$IMAGE_URL' | zstdcat > '$TARGET_DISK'; sync"
+      ssh $SSH_OPTS "root@$ROBOT_IP" "set -euo pipefail; for d in $WIPE_DISKS; do wipefs -a \"\$d\" || true; dd if=/dev/zero of=\"\$d\" bs=1M count=16 conv=fsync 2>/dev/null || true; done; wipefs -a '$TARGET_DISK' || true; curl -sfL --retry 3 --retry-delay 5 '$IMAGE_URL' | zstdcat > '$TARGET_DISK'; sync"
       ssh $SSH_OPTS "root@$ROBOT_IP" "reboot" || true
 
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
