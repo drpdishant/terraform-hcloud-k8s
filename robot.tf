@@ -19,7 +19,7 @@ module "robot_worker" {
   talos_client_configuration             = local.use_omni_provider ? null : module.talos[0].client_configuration
   talos_config                           = local.use_omni_provider ? "" : data.talos_client_configuration.this[0].talos_config
   use_omni                               = local.use_omni_provider
-  omni_join_configs                      = local.use_omni_provider ? { for k, cfg in data.omni_machine_join_config.robot : k => cfg.machine_configuration } : {}
+  omni_join_configs                      = local.use_omni_provider ? { for k, cfg in data.omni_machine_join_config.robot : k => cfg.config } : {}
   enable_hcloud_ccm                      = var.enable_hcloud_ccm
   use_vswitch                            = var.robot_use_vswitch && alltrue([for _, s in var.robot_servers : s.private_ip != ""])
   enable_kubespan                        = var.enable_kubespan
