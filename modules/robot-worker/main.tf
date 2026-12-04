@@ -82,6 +82,10 @@ resource "null_resource" "flash_talos" {
     }
     command = <<-EOT
       set -euo pipefail
+      if ! command -v ssh >/dev/null 2>&1; then
+        echo "ERROR: ssh binary not found in PATH" >&2
+        exit 1
+      fi
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
       SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o IdentitiesOnly=yes -o BatchMode=yes"
@@ -93,15 +97,16 @@ resource "null_resource" "flash_talos" {
 
       echo "Waiting for Rescue System SSH on $ROBOT_IP..."
       RESCUE_READY=false
+      LAST_ERR=""
       for i in $(seq 1 90); do
-        if ssh $SSH_OPTS "root@$ROBOT_IP" "grep -qi rescue /etc/motd 2>/dev/null || test -d /root/.oldroot" 2>/dev/null; then
+        if LAST_ERR=$(ssh $SSH_OPTS "root@$ROBOT_IP" "grep -qi rescue /etc/motd 2>/dev/null || test -d /root/.oldroot" 2>&1); then
           RESCUE_READY=true
           break
         fi
         sleep 5
       done
       if [ "$RESCUE_READY" != "true" ]; then
-        echo "ERROR: Timed out waiting for Hetzner Rescue System SSH on $ROBOT_IP" >&2
+        echo "ERROR: Timed out waiting for Hetzner Rescue System SSH on $ROBOT_IP: $LAST_ERR" >&2
         exit 1
       fi
 
