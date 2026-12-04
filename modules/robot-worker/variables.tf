@@ -118,7 +118,7 @@ variable "enable_kubespan" {
 variable "kubespan_mtu" {
   description = "MTU for the Talos KubeSpan WireGuard interface"
   type        = number
-  default     = 1420
+  default     = 1370
 }
 
 variable "kubespan_advertise_kubernetes_networks" {

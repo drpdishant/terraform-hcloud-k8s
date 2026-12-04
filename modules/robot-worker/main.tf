@@ -150,6 +150,18 @@ data "talos_machine_configuration" "robot_worker" {
     yamlencode(merge(
       {
         machine = {
+          time = {
+            servers = [
+              "ntp1.hetzner.de",
+              "ntp2.hetzner.com",
+              "ntp3.hetzner.net",
+              "time.cloudflare.com"
+            ]
+          }
+          sysctls = {
+            "net.core.somaxconn"          = "65535"
+            "net.core.netdev_max_backlog" = "4096"
+          }
           network = merge(
             {
               interfaces = [
@@ -208,7 +220,16 @@ data "talos_machine_configuration" "robot_worker" {
       ),
       length(each.value.labels) > 0 ? { labels = each.value.labels } : {},
       length(each.value.talos_taints) > 0 ? { taints = each.value.talos_taints } : {}
-    ))
+    )),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "ResolverConfig"
+      hostDNS = {
+        enabled              = true
+        forwardKubeDNSToHost = true
+        resolveMemberNames   = true
+      }
+    })
   ]
 }
 
@@ -244,13 +265,75 @@ resource "talos_machine_configuration_apply" "this" {
   ]
 }
 
+locals {
+  omni_robot_join_config = {
+    for name, s in local.server_metadata : name => join("\n---\n", compact([
+      var.use_omni ? lookup(var.omni_join_configs, name, "") : "",
+      var.use_omni ? yamlencode({
+        apiVersion = "v1alpha1"
+        kind       = "HostnameConfig"
+        auto       = "off"
+        hostname   = "${var.cluster_prefix}-robot-${name}"
+      }) : "",
+      var.use_omni && var.use_vswitch && s.private_ip != "" ? yamlencode({
+        machine = {
+          time = {
+            servers = [
+              "ntp1.hetzner.de",
+              "ntp2.hetzner.com",
+              "ntp3.hetzner.net",
+              "time.cloudflare.com"
+            ]
+          }
+          network = {
+            interfaces = [
+              {
+                interface = s.interface
+                dhcp      = true
+                vlans = [
+                  {
+                    vlanId    = var.vswitch_vlan
+                    mtu       = 1400
+                    addresses = [s.private_ip]
+                    routes = [
+                      {
+                        network = var.k8s_network_cidr
+                        gateway = local.vswitch_gateway
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }) : "",
+      var.use_omni ? yamlencode(merge(
+        merge(
+          {
+            apiVersion = "v1alpha1"
+            kind       = "KubeNodeConfig"
+          },
+          var.use_vswitch ? {
+            nodeIP = {
+              validSubnets = [var.vswitch_subnet_cidr]
+            }
+          } : {}
+        ),
+        length(s.labels) > 0 ? { labels = s.labels } : {},
+        length(s.talos_taints) > 0 ? { taints = s.talos_taints } : {}
+      )) : "",
+    ]))
+  }
+}
+
 # Apply Omni SideroLink join configuration in maintenance mode for Omni-managed Robot servers
 resource "null_resource" "apply_omni_join_config" {
   for_each = var.use_omni ? local.server_metadata : {}
 
   triggers = {
     activation      = hetznerrobot_boot_rescue.this[each.key].password
-    join_config_sha = sha256(var.omni_join_configs[each.key])
+    join_config_sha = sha256(local.omni_robot_join_config[each.key])
   }
 
   provisioner "local-exec" {
@@ -258,7 +341,7 @@ resource "null_resource" "apply_omni_join_config" {
     environment = {
       ROBOT_IP        = each.value.public_ip
       TALOS_VERSION   = var.talos_version
-      JOIN_CONFIG_B64 = base64encode(var.omni_join_configs[each.key])
+      JOIN_CONFIG_B64 = base64encode(local.omni_robot_join_config[each.key])
     }
     command = <<-EOT
       set -euo pipefail
@@ -277,7 +360,7 @@ resource "null_resource" "apply_omni_join_config" {
       printf '%s' "$JOIN_CONFIG_B64" | base64 -d > "$TMP_DIR/join-config.yaml"
 
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
-      for i in $(seq 1 60); do
+      for i in $(seq 1 180); do
         if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
           break
         fi

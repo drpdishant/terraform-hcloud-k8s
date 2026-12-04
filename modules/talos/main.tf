@@ -33,6 +33,23 @@ data "talos_machine_configuration" "controlplane" {
         machine = merge(
           {
             certSANs = [var.load_balancer_ip]
+            time = {
+              servers = [
+                "ntp1.hetzner.de",
+                "ntp2.hetzner.com",
+                "ntp3.hetzner.net",
+                "time.cloudflare.com"
+              ]
+            }
+            sysctls = merge(
+              {
+                "net.core.somaxconn"          = "65535"
+                "net.core.netdev_max_backlog" = "4096"
+              },
+              var.enable_cp_nat_gateway ? {
+                "net.ipv4.ip_forward" = "1"
+              } : {}
+            )
             network = merge(
               {
                 interfaces = [
@@ -55,11 +72,6 @@ data "talos_machine_configuration" "controlplane" {
               } : {}
             )
           },
-          var.enable_cp_nat_gateway ? {
-            sysctls = {
-              "net.ipv4.ip_forward" = "1"
-            }
-          } : {},
           var.enable_talos_disk_encryption ? {
             systemDiskEncryption = {
               state = {
@@ -89,7 +101,16 @@ data "talos_machine_configuration" "controlplane" {
         }
       },
       var.allow_scheduling_on_control_planes ? { taints = {} } : {}
-    ))
+    )),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "ResolverConfig"
+      hostDNS = {
+        enabled              = true
+        forwardKubeDNSToHost = true
+        resolveMemberNames   = true
+      }
+    })
   ]
 }
 

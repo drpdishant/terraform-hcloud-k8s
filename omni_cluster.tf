@@ -208,6 +208,40 @@ resource "omni_config_patch" "cilium_cni" {
   ])
 }
 
+resource "omni_config_patch" "node_tuning" {
+  count = local.use_omni_provider ? 1 : 0
+
+  name    = "hcloud-node-tuning"
+  cluster = omni_cluster.this[0].name
+  data = join("\n---\n", [
+    yamlencode({
+      machine = {
+        time = {
+          servers = [
+            "ntp1.hetzner.de",
+            "ntp2.hetzner.com",
+            "ntp3.hetzner.net",
+            "time.cloudflare.com"
+          ]
+        }
+        sysctls = {
+          "net.core.somaxconn"          = "65535"
+          "net.core.netdev_max_backlog" = "4096"
+        }
+      }
+    }),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "ResolverConfig"
+      hostDNS = {
+        enabled              = true
+        forwardKubeDNSToHost = true
+        resolveMemberNames   = true
+      }
+    }),
+  ])
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -334,6 +368,7 @@ resource "omni_cluster_wait" "this" {
     omni_config_patch.cp_nat,
     omni_config_patch.kubespan,
     omni_config_patch.cilium_cni,
+    omni_config_patch.node_tuning,
     omni_config_patch.robot,
   ]
 }

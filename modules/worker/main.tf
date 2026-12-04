@@ -58,6 +58,18 @@ data "talos_machine_configuration" "worker" {
       {
         machine = merge(
           {
+            time = {
+              servers = [
+                "ntp1.hetzner.de",
+                "ntp2.hetzner.com",
+                "ntp3.hetzner.net",
+                "time.cloudflare.com"
+              ]
+            }
+            sysctls = {
+              "net.core.somaxconn"          = "65535"
+              "net.core.netdev_max_backlog" = "4096"
+            }
             network = merge(
               {
                 interfaces = concat(
@@ -127,7 +139,16 @@ data "talos_machine_configuration" "worker" {
       },
       length(each.value.labels) > 0 ? { labels = each.value.labels } : {},
       length(each.value.talos_taints) > 0 ? { taints = each.value.talos_taints } : {}
-    ))
+    )),
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "ResolverConfig"
+      hostDNS = {
+        enabled              = true
+        forwardKubeDNSToHost = true
+        resolveMemberNames   = true
+      }
+    })
   ]
 }
 

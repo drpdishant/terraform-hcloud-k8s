@@ -396,9 +396,9 @@ variable "enable_kubespan" {
 }
 
 variable "kubespan_mtu" {
-  description = "MTU for the Talos KubeSpan WireGuard interface (e.g., 1420 default, or 1320 when combined with vSwitch 1400 and CNI VXLAN)"
+  description = "MTU for the Talos KubeSpan WireGuard interface (1370 = 1450 Hetzner Cloud MTU - 80, or 1320 when combined with vSwitch 1400)"
   type        = number
-  default     = 1420
+  default     = 1370
 }
 
 variable "kubespan_advertise_kubernetes_networks" {
