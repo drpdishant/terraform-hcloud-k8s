@@ -92,23 +92,36 @@ resource "null_resource" "flash_talos" {
       fi
 
       echo "Waiting for Rescue System SSH on $ROBOT_IP..."
-      for i in $(seq 1 60); do
+      RESCUE_READY=false
+      for i in $(seq 1 90); do
         if ssh $SSH_OPTS "root@$ROBOT_IP" "grep -qi rescue /etc/motd 2>/dev/null || test -d /root/.oldroot" 2>/dev/null; then
+          RESCUE_READY=true
           break
         fi
         sleep 5
       done
+      if [ "$RESCUE_READY" != "true" ]; then
+        echo "ERROR: Timed out waiting for Hetzner Rescue System SSH on $ROBOT_IP" >&2
+        exit 1
+      fi
 
       echo "Flashing Talos ($IMAGE_URL) to $TARGET_DISK on $ROBOT_IP..."
-      ssh $SSH_OPTS "root@$ROBOT_IP" "set -euo pipefail; curl -sfL '$IMAGE_URL' | zstdcat > '$TARGET_DISK'; sync; reboot" || true
+      ssh $SSH_OPTS "root@$ROBOT_IP" "set -euo pipefail; wipefs -a '$TARGET_DISK' || true; curl -sfL --retry 3 --retry-delay 5 '$IMAGE_URL' | zstdcat > '$TARGET_DISK'; sync"
+      ssh $SSH_OPTS "root@$ROBOT_IP" "reboot" || true
 
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
-      for i in $(seq 1 60); do
+      TALOS_READY=false
+      for i in $(seq 1 90); do
         if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+          TALOS_READY=true
           break
         fi
         sleep 5
       done
+      if [ "$TALOS_READY" != "true" ]; then
+        echo "ERROR: Timed out waiting for Talos maintenance API on $ROBOT_IP:50000" >&2
+        exit 1
+      fi
     EOT
   }
 
