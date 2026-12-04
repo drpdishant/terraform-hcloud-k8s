@@ -99,7 +99,7 @@ resource "null_resource" "flash_talos" {
         SSH_OPTS="$SSH_OPTS -i $TMP_DIR/id_key"
       fi
 
-      if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+      if timeout 3 bash -c "</dev/tcp/$ROBOT_IP/50000" 2>/dev/null; then
         echo "Talos API already reachable on $ROBOT_IP:50000, skipping Rescue flash."
         exit 0
       fi
@@ -126,7 +126,7 @@ resource "null_resource" "flash_talos" {
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
       TALOS_READY=false
       for i in $(seq 1 180); do
-        if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+        if timeout 3 bash -c "</dev/tcp/$ROBOT_IP/50000" 2>/dev/null; then
           TALOS_READY=true
           break
         fi
@@ -378,7 +378,7 @@ resource "null_resource" "apply_omni_join_config" {
 
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
       for i in $(seq 1 180); do
-        if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
+        if timeout 3 bash -c "</dev/tcp/$ROBOT_IP/50000" 2>/dev/null; then
           break
         fi
         sleep 5

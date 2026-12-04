@@ -303,7 +303,7 @@ resource "null_resource" "talos_omni_join" {
       for ip in ${join(" ", hcloud_server.k8s_server[*].ipv4_address)}; do
         echo "Waiting for Talos maintenance API on $ip:50000..."
         for i in $(seq 1 36); do
-          if nc -z -w 3 "$ip" 50000 2>/dev/null; then
+          if timeout 3 bash -c "</dev/tcp/$ip/50000" 2>/dev/null; then
             break
           fi
           sleep 5
