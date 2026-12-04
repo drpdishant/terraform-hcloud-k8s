@@ -120,7 +120,7 @@ resource "null_resource" "flash_talos" {
 
       echo "Waiting for Talos maintenance API on $ROBOT_IP:50000..."
       TALOS_READY=false
-      for i in $(seq 1 90); do
+      for i in $(seq 1 180); do
         if nc -z -w 3 "$ROBOT_IP" 50000 2>/dev/null; then
           TALOS_READY=true
           break
