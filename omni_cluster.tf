@@ -41,6 +41,14 @@ locals {
   enable_omni_robot       = local.use_omni_provider && var.enable_robot_workers && length(var.robot_servers) > 0
   omni_robot_use_vswitch  = var.robot_use_vswitch && alltrue([for _, s in var.robot_servers : s.private_ip != ""])
   omni_robot_schematic_id = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
+
+  # HCCM's node controllers delete any Node they cannot match to a Hetzner Cloud server.
+  # With Robot credentials HCCM adopts the Robot worker via its provider ID; without them
+  # we disable the node controllers so the Robot worker's Node is not deleted.
+  hcloud_ccm_robot_enabled = local.enable_omni_robot && var.robot_username != "" && var.robot_password != ""
+  hcloud_ccm_helm_args = var.hcloud_ccm_args != null ? var.hcloud_ccm_args : (
+    local.enable_omni_robot && !local.hcloud_ccm_robot_enabled ? { controllers = "*,-cloud-node,-cloud-node-lifecycle" } : {}
+  )
 }
 
 data "omni_machine_join_config" "robot" {
@@ -311,7 +319,14 @@ resource "omni_config_patch" "robot" {
           validSubnets = [local.omni_robot_use_vswitch ? var.robot_vswitch_subnet_cidr : "${each.value.public_ip}/32"]
         }
       },
-      length(each.value.labels) > 0 ? { labels = merge(each.value.labels, { "hcloud/node-group" = "robot-${each.key}" }) } : { labels = { "hcloud/node-group" = "robot-${each.key}" } },
+      # hcloud-csi's node DaemonSet already excludes `instance.hetzner.cloud/provided-by=robot`.
+      # Set it here so Robot workers never attract the Cloud CSI node plugin.
+      {
+        labels = merge(each.value.labels, {
+          "hcloud/node-group"                  = "robot-${each.key}"
+          "instance.hetzner.cloud/provided-by" = "robot"
+        })
+      },
       length(each.value.taints) > 0 ? {
         taints = {
           for t in each.value.taints :
@@ -320,6 +335,15 @@ resource "omni_config_patch" "robot" {
         }
       } : {}
     )),
+    each.value.server_number > 0 ? yamlencode({
+      machine = {
+        kubelet = {
+          extraArgs = {
+            "provider-id" = "hrobot://${tostring(each.value.server_number)}"
+          }
+        }
+      }
+    }) : "",
     local.omni_robot_use_vswitch ? yamlencode({
       machine = {
         network = {
@@ -450,6 +474,7 @@ data "helm_template" "omni_hcloud_ccm" {
   chart        = "hcloud-cloud-controller-manager"
   namespace    = "kube-system"
   kube_version = trimprefix(regex("^v?[0-9]+\\.[0-9]+\\.[0-9]+", var.k8s_version), "v")
+  values       = [yamlencode({ args = local.hcloud_ccm_helm_args })]
 
   set {
     name  = "networking.enabled"
@@ -459,6 +484,12 @@ data "helm_template" "omni_hcloud_ccm" {
   set {
     name  = "env.HCLOUD_NETWORK_ROUTES_ENABLED.value"
     value = "false"
+    type  = "string"
+  }
+
+  set {
+    name  = "robot.enabled"
+    value = local.hcloud_ccm_robot_enabled ? "true" : "false"
     type  = "string"
   }
 }
@@ -504,10 +535,16 @@ resource "omni_kubernetes_manifest" "hcloud_ccm" {
         namespace = "kube-system"
       }
       type = "Opaque"
-      stringData = {
-        token   = var.hcloud_token
-        network = tostring(hcloud_network.k8s_net.id)
-      }
+      stringData = merge(
+        {
+          token   = var.hcloud_token
+          network = tostring(hcloud_network.k8s_net.id)
+        },
+        local.hcloud_ccm_robot_enabled ? {
+          "robot-user"     = var.robot_username
+          "robot-password" = var.robot_password
+        } : {}
+      )
     }),
     data.helm_template.omni_hcloud_ccm[0].manifest,
   ]))

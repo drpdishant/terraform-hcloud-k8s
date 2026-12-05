@@ -365,6 +365,18 @@ variable "enable_hcloud_ccm" {
   default     = true
 }
 
+variable "hcloud_ccm_args" {
+  description = <<-EOT
+    Extra command-line arguments for hcloud-cloud-controller-manager, merged into the Helm chart's `args` map.
+    When null, the module disables the `cloud-node` and `cloud-node-lifecycle` controllers for Omni-managed
+    Hetzner Robot workers when Robot API credentials are not available to HCCM: without them HCCM cannot
+    match the bare-metal server and deletes its Kubernetes Node ("does not exist in the cloud provider").
+    Set to {} to restore the chart defaults.
+  EOT
+  type        = map(string)
+  default     = null
+}
+
 variable "enable_ingress" {
   description = "Register HTTP (80) and HTTPS (443) services on the control-plane Load Balancer"
   type        = bool
