@@ -38,9 +38,11 @@ data "omni_machine_join_config" "worker" {
 }
 
 locals {
-  enable_omni_robot       = local.use_omni_provider && var.enable_robot_workers && length(var.robot_servers) > 0
-  omni_robot_use_vswitch  = var.robot_use_vswitch && alltrue([for _, s in var.robot_servers : s.private_ip != ""])
-  omni_robot_schematic_id = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
+  enable_omni_robot        = local.use_omni_provider && var.enable_robot_workers && length(var.robot_servers) > 0
+  omni_robot_use_vswitch   = var.robot_use_vswitch && alltrue([for _, s in var.robot_servers : s.private_ip != ""])
+  omni_robot_schematic_id  = var.robot_talos_schematic_id != "" ? var.robot_talos_schematic_id : var.talos_schematic_id
+  omni_talos_version_parts = split(".", regex("^[0-9]+\\.[0-9]+", trimprefix(var.talos_version, "v")))
+  omni_use_kubelet_config  = tonumber(local.omni_talos_version_parts[0]) > 1 || (tonumber(local.omni_talos_version_parts[0]) == 1 && tonumber(local.omni_talos_version_parts[1]) >= 14)
 
   # HCCM's node controllers delete any Node they cannot match to a Hetzner Cloud server.
   # With Robot credentials HCCM adopts the Robot worker via its provider ID; without them
@@ -335,9 +337,16 @@ resource "omni_config_patch" "robot" {
         }
       } : {}
     )),
-    (each.value.server_number > 0 || local.omni_robot_use_vswitch || try(each.value.labels["accelerator"], "") == "nvidia") ? yamlencode({
+    each.value.server_number > 0 && local.omni_use_kubelet_config ? yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeletConfig"
+      extraArgs = {
+        "provider-id" = "hrobot://${tostring(each.value.server_number)}"
+      }
+    }) : "",
+    ((each.value.server_number > 0 && !local.omni_use_kubelet_config) || local.omni_robot_use_vswitch || try(each.value.labels["accelerator"], "") == "nvidia") ? yamlencode({
       machine = merge(
-        each.value.server_number > 0 ? {
+        each.value.server_number > 0 && !local.omni_use_kubelet_config ? {
           kubelet = {
             extraArgs = {
               "provider-id" = "hrobot://${tostring(each.value.server_number)}"
