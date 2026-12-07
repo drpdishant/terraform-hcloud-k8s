@@ -25,7 +25,7 @@ resource "null_resource" "cilium" {
       KUBECONFIG_RAW    = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
       SSH_PRIV_KEY      = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -100,6 +100,7 @@ resource "null_resource" "cilium" {
           --wait --timeout 180s
       fi
     EOT
+    , "\r", "")
   }
 
   depends_on = [

@@ -50,7 +50,7 @@ resource "null_resource" "talos_upgrade" {
       NODE_IPS      = join(" ", concat(hcloud_server.k8s_server[*].ipv4_address, [for w in hcloud_server.k8s_worker : (var.enable_nat_gateway ? tolist(w.network)[0].ip : w.ipv4_address)]))
       TALOSCONFIG   = data.talos_client_configuration.this[0].talos_config
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -79,6 +79,7 @@ resource "null_resource" "talos_upgrade" {
         $TALOSCTL --talosconfig "$TC" --nodes "$ip" --endpoints "$LB_IP" upgrade --image "$INSTALLER_IMG" --preserve --wait
       done
     EOT
+    , "\r", "")
   }
 
   depends_on = [

@@ -199,7 +199,7 @@ resource "null_resource" "karpenter" {
       POOLS_YAML_B64    = base64encode(local.node_classes_and_pools_yaml)
       USERDATA_JSON_B64 = base64encode(jsonencode(var.group_user_data))
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -299,12 +299,13 @@ resource "null_resource" "karpenter" {
 
       printf '%s' "$POOLS_YAML_B64" | base64 -d | kubectl apply -f -
     EOT
+    , "\r", "")
   }
 
   provisioner "local-exec" {
     when        = destroy
     interpreter = ["bash", "-c"]
-    command     = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TOKEN="${self.triggers.hcloud_token}"
       NET_ID="${self.triggers.network_id}"
@@ -317,6 +318,7 @@ resource "null_resource" "karpenter" {
         curl -sf -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.hetzner.cloud/v1/servers/$sid" >/dev/null || true
       done
     EOT
+    , "\r", "")
   }
 }
 
@@ -331,7 +333,7 @@ resource "null_resource" "karpenter_omni_destroy_cleanup" {
   provisioner "local-exec" {
     when        = destroy
     interpreter = ["bash", "-c"]
-    command     = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TOKEN="${self.triggers.hcloud_token}"
       NET_ID="${self.triggers.network_id}"
@@ -344,5 +346,6 @@ resource "null_resource" "karpenter_omni_destroy_cleanup" {
         curl -sf -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.hetzner.cloud/v1/servers/$sid" >/dev/null || true
       done
     EOT
+    , "\r", "")
   }
 }

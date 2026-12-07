@@ -335,51 +335,49 @@ resource "omni_config_patch" "robot" {
         }
       } : {}
     )),
-    each.value.server_number > 0 ? yamlencode({
-      machine = {
-        kubelet = {
-          extraArgs = {
-            "provider-id" = "hrobot://${tostring(each.value.server_number)}"
-          }
-        }
-      }
-    }) : "",
-    local.omni_robot_use_vswitch ? yamlencode({
-      machine = {
-        network = {
-          interfaces = [
-            {
-              interface = each.value.interface
-              dhcp      = true
-              vlans = [
-                {
-                  vlanId    = var.robot_vswitch_vlan
-                  mtu       = 1400
-                  addresses = [strcontains(each.value.private_ip, "/") ? each.value.private_ip : "${each.value.private_ip}/24"]
-                  routes = [
-                    {
-                      network = var.network_cidr
-                      gateway = cidrhost(var.robot_vswitch_subnet_cidr, 1)
-                    }
-                  ]
-                }
-              ]
+    (each.value.server_number > 0 || local.omni_robot_use_vswitch || try(each.value.labels["accelerator"], "") == "nvidia") ? yamlencode({
+      machine = merge(
+        each.value.server_number > 0 ? {
+          kubelet = {
+            extraArgs = {
+              "provider-id" = "hrobot://${tostring(each.value.server_number)}"
             }
-          ]
-        }
-      }
-    }) : "",
-    try(each.value.labels["accelerator"], "") == "nvidia" ? yamlencode({
-      machine = {
-        kernel = {
-          modules = [
-            { name = "nvidia" },
-            { name = "nvidia_uvm" },
-            { name = "nvidia_drm" },
-            { name = "nvidia_modeset" },
-          ]
-        }
-      }
+          }
+        } : {},
+        local.omni_robot_use_vswitch ? {
+          network = {
+            interfaces = [
+              {
+                interface = each.value.interface
+                dhcp      = true
+                vlans = [
+                  {
+                    vlanId    = var.robot_vswitch_vlan
+                    mtu       = 1400
+                    addresses = [strcontains(each.value.private_ip, "/") ? each.value.private_ip : "${each.value.private_ip}/24"]
+                    routes = [
+                      {
+                        network = var.network_cidr
+                        gateway = cidrhost(var.robot_vswitch_subnet_cidr, 1)
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        } : {},
+        try(each.value.labels["accelerator"], "") == "nvidia" ? {
+          kernel = {
+            modules = [
+              { name = "nvidia" },
+              { name = "nvidia_uvm" },
+              { name = "nvidia_drm" },
+              { name = "nvidia_modeset" },
+            ]
+          }
+        } : {}
+      )
     }) : "",
   ]))
 }
@@ -585,7 +583,7 @@ resource "null_resource" "omni_flannel_patch" {
       OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
       NET_GATEWAY_IP    = cidrhost(var.network_cidr, 1)
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -627,6 +625,7 @@ resource "null_resource" "omni_flannel_patch" {
         fi
       fi
     EOT
+    , "\r", "")
   }
 
   depends_on = [omni_cluster_wait.this]

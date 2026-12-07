@@ -84,7 +84,7 @@ resource "null_resource" "control_plane_nat" {
       OMNI_SA_KEY       = local.use_omni_provider ? var.omni_service_account_key : ""
       OMNI_INSECURE     = var.omni_insecure_skip_tls_verify ? "true" : "false"
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -191,6 +191,7 @@ spec:
               memory: "16Mi"
 YAML
     EOT
+    , "\r", "")
   }
 
   depends_on = [

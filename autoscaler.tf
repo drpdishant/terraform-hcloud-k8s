@@ -72,7 +72,7 @@ resource "null_resource" "worker_autoscaler" {
       KUBECONFIG_RAW     = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
       SSH_PRIV_KEY       = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -311,12 +311,13 @@ YAML
 
       kubectl -n kube-system rollout status deployment/cluster-autoscaler --timeout=180s
     EOT
+    , "\r", "")
   }
 
   provisioner "local-exec" {
     when        = destroy
     interpreter = ["bash", "-c"]
-    command     = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TOKEN="${self.triggers.hcloud_token}"
       NET_ID="${self.triggers.network_id}"
@@ -330,6 +331,7 @@ YAML
         curl -sf -X DELETE -H "Authorization: Bearer $TOKEN" "https://api.hetzner.cloud/v1/servers/$sid" >/dev/null || true
       done
     EOT
+    , "\r", "")
   }
 
   depends_on = [

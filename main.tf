@@ -298,7 +298,7 @@ resource "null_resource" "talos_omni_join" {
   }
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       for ip in ${join(" ", hcloud_server.k8s_server[*].ipv4_address)}; do
         echo "Waiting for Talos maintenance API on $ip:50000..."
@@ -311,6 +311,7 @@ resource "null_resource" "talos_omni_join" {
         talosctl apply-config --insecure --nodes "$ip" --endpoints "$ip" --file "${module.omni[0].join_config_path}"
       done
     EOT
+    , "\r", "")
   }
 
   depends_on = [

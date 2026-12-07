@@ -83,7 +83,7 @@ resource "null_resource" "flash_talos" {
       IMAGE_URL    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/metal-amd64.raw.zst"
       SSH_PRIV_KEY = var.ssh_private_key
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       if ! command -v ssh >/dev/null 2>&1; then
         echo "ERROR: ssh binary not found in PATH" >&2
@@ -137,6 +137,7 @@ resource "null_resource" "flash_talos" {
         exit 1
       fi
     EOT
+    , "\r", "")
   }
 
   depends_on = [hetznerrobot_server_reset.rescue]
@@ -360,7 +361,7 @@ resource "null_resource" "apply_omni_join_config" {
       TALOS_VERSION   = var.talos_version
       JOIN_CONFIG_B64 = base64encode(local.omni_robot_join_config[each.key])
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -392,6 +393,7 @@ resource "null_resource" "apply_omni_join_config" {
 
       $TALOSCTL apply-config --insecure --nodes "$ROBOT_IP" --endpoints "$ROBOT_IP" --file "$TMP_DIR/join-config.yaml"
     EOT
+    , "\r", "")
   }
 
   depends_on = [
@@ -418,7 +420,7 @@ resource "null_resource" "upgrade_talos" {
       ROBOT_IP      = each.value.public_ip
       TALOSCONFIG   = var.talos_config
     }
-    command = <<-EOT
+    command = replace(<<-EOT
       set -euo pipefail
       TMP_DIR=$(mktemp -d)
       trap 'rm -rf "$TMP_DIR"' EXIT
@@ -447,6 +449,7 @@ resource "null_resource" "upgrade_talos" {
         --image "factory.talos.dev/installer/$SCHEMATIC_ID:$TALOS_VERSION" \
         --preserve --wait
     EOT
+    , "\r", "")
   }
 
   depends_on = [talos_machine_configuration_apply.this]
