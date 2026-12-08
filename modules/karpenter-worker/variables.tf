@@ -43,6 +43,12 @@ variable "location" {
   type        = string
 }
 
+variable "fallback_locations" {
+  description = "Default fallback Hetzner Cloud locations (e.g., ['nbg1', 'hel1']) for HCloudNodeClass when per-group fallback_locations is empty"
+  type        = list(string)
+  default     = []
+}
+
 variable "network_id" {
   description = "Hetzner Cloud private network ID"
   type        = string
@@ -99,6 +105,7 @@ variable "group_metadata" {
   type = map(object({
     node_type           = string
     fallback_node_types = optional(list(string), [])
+    fallback_locations  = optional(list(string), [])
     min_count           = number
     max_count           = number
     labels              = map(string)

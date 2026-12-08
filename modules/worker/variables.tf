@@ -49,13 +49,14 @@ variable "omni_ip" {
 }
 
 variable "worker_groups" {
-  description = "Map of worker node groups with count, min_count, max_count, node_type, fallback_node_types, volume_size, labels, and taints"
+  description = "Map of worker node groups with count, min_count, max_count, node_type, fallback_node_types, fallback_locations, volume_size, labels, and taints"
   type = map(object({
     count               = optional(number, 1)
     min_count           = optional(number)
     max_count           = optional(number)
     node_type           = optional(string, "cx23")
     fallback_node_types = optional(list(string), [])
+    fallback_locations  = optional(list(string), [])
     volume_size         = optional(number, 0)
     labels              = optional(map(string), {})
     taints              = optional(list(string), [])

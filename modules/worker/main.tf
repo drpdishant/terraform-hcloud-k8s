@@ -3,6 +3,7 @@ locals {
     for group_name, group in var.worker_groups : group_name => {
       node_type           = group.node_type
       fallback_node_types = group.fallback_node_types
+      fallback_locations  = group.fallback_locations
       min_count           = coalesce(group.min_count, group.count)
       max_count           = coalesce(group.max_count, group.count)
       labels              = merge(group.labels, { "hcloud/node-group" = group_name })

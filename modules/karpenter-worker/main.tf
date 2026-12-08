@@ -5,6 +5,7 @@ locals {
     for group_name, g in var.group_metadata : group_name => {
       node_type           = g.node_type
       fallback_node_types = g.fallback_node_types
+      locations           = distinct(concat([var.location], length(g.fallback_locations) > 0 ? g.fallback_locations : var.fallback_locations))
       arch                = startswith(g.node_type, "cax") ? "arm64" : "amd64"
       max_count           = g.max_count
       labels              = g.labels
@@ -53,7 +54,7 @@ locals {
           name = group_name
         }
         spec = {
-          locations              = [var.location]
+          locations              = p.locations
           networkID              = tonumber(var.network_id)
           firewallIDs            = [tonumber(var.firewall_id)]
           sshKeyIDs              = [tonumber(var.ssh_key_id)]

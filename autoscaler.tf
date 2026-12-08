@@ -355,6 +355,7 @@ module "karpenter_worker" {
   placement_group_strategy      = var.karpenter_placement_group_strategy
   os_image                      = var.os_image
   location                      = var.location
+  fallback_locations            = var.karpenter_fallback_locations
   network_id                    = tostring(hcloud_network.k8s_net.id)
   firewall_id                   = tostring(hcloud_firewall.k8s_fw.id)
   ssh_key_id                    = tostring(hcloud_ssh_key.main.id)

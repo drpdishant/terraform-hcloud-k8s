@@ -267,13 +267,14 @@ variable "cluster_token" {
 }
 
 variable "worker_groups" {
-  description = "Map of worker node groups with configurable count, min_count, max_count, node_type, fallback_node_types, volume_size (GB), Kubernetes labels, and taints"
+  description = "Map of worker node groups with configurable count, min_count, max_count, node_type, fallback_node_types, fallback_locations, volume_size (GB), Kubernetes labels, and taints"
   type = map(object({
     count               = optional(number, 1)
     min_count           = optional(number)
     max_count           = optional(number)
     node_type           = optional(string, "cx23")
     fallback_node_types = optional(list(string), [])
+    fallback_locations  = optional(list(string), [])
     volume_size         = optional(number, 0)
     labels              = optional(map(string), {})
     taints              = optional(list(string), [])
@@ -427,6 +428,12 @@ variable "karpenter_placement_group_strategy" {
     condition     = contains(["spread", "none"], var.karpenter_placement_group_strategy)
     error_message = "karpenter_placement_group_strategy must be 'spread' or 'none'."
   }
+}
+
+variable "karpenter_fallback_locations" {
+  description = "Default fallback Hetzner Cloud locations (e.g., ['nbg1', 'hel1']) for Karpenter HCloudNodeClass when the primary location lacks capacity"
+  type        = list(string)
+  default     = []
 }
 
 variable "db_password" {
