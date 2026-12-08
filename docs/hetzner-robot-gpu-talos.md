@@ -71,6 +71,20 @@ enable_robot_workers       = true
 robot_vswitch_vlan         = 4000
 robot_vswitch_subnet_cidr  = "10.0.2.0/24"
 robot_talos_schematic_id   = "<TALOS_NVIDIA_SCHEMATIC_ID>" # Factory schematic with nonfree-kmod-nvidia + nvidia-container-toolkit
+robot_ephemeral_max_size   = "150GiB"                     # Optional: cap EPHEMERAL on target_disk to leave space for UserVolumeConfig
+
+robot_user_volumes = [
+  {
+    name          = "models" # Mounted at /var/mnt/models
+    disk_selector = "system_disk"
+    min_size      = "50GiB"
+  },
+  {
+    name          = "data" # Mounted at /var/mnt/data on secondary NVMe
+    disk_selector = "disk.transport == \"nvme\" && !system_disk"
+    min_size      = "50GiB"
+  }
+]
 
 robot_servers = {
   gpu-1 = {
@@ -79,6 +93,7 @@ robot_servers = {
     private_ip    = "10.0.2.10/24"
     interface     = "eth0"
     target_disk   = "/dev/nvme0n1"
+    wipe_disks    = ["/dev/nvme1n1"] # Clears secondary NVMe before Talos provisions UserVolumeConfig
     labels        = { workload = "llm", accelerator = "nvidia" }
     taints        = ["nvidia.com/gpu=present:NoSchedule"]
   }
@@ -86,6 +101,8 @@ robot_servers = {
 ```
 
 Set Robot Webservice credentials via `HETZNER_ROBOT_USER` / `HETZNER_ROBOT_PASSWORD` (or `robot_username` / `robot_password` tfvars). When `enable_robot_workers = true`, Terraform automatically creates the vSwitch + Cloud network bridge (when `robot_use_vswitch = true`, default), boots each Robot server into Rescue System, flashes `metal-amd64.raw.zst`, and applies the Talos worker configuration via `talos_machine_configuration_apply`.
+
+> **Custom Disk Partitioning (`robot_ephemeral_max_size` & `robot_user_volumes`)**: Optionally emits Talos `VolumeConfig` (`EPHEMERAL`) and `UserVolumeConfig` (`/var/mnt/<name>`) documents in both standalone Talos and Sidero Omni (`omni_config_patch.robot` + initial join config). Per-server `ephemeral_min_size`, `ephemeral_max_size`, and `user_volumes` overrides are also supported on each `robot_servers` entry.
 
 > **Without vSwitch (`robot_use_vswitch = false` + `enable_kubespan = true`)**: Omit `private_ip` in `robot_servers` and set `enable_kubespan = true` (and `kubespan_advertise_kubernetes_networks = true` if Cloud workers are behind NAT). Keep `robot_use_vswitch = true` when Cloud and Robot are in the same Hetzner region and workers are behind NAT so Robot ↔ Worker traffic stays on the private network instead of traversing the NAT gateway.
 

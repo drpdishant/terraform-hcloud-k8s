@@ -14,3 +14,8 @@ output "robot_nodes" {
     }
   }
 }
+
+output "storage_config_docs" {
+  description = "Rendered Talos VolumeConfig and UserVolumeConfig YAML documents per Robot server"
+  value       = local.storage_volume_docs
+}

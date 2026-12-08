@@ -2,6 +2,45 @@ locals {
   effective_vswitch_id = var.use_vswitch ? (var.vswitch_id > 0 ? var.vswitch_id : hetznerrobot_vswitch.this[0].id) : 0
   vswitch_gateway      = cidrhost(var.vswitch_subnet_cidr, 1)
 
+  storage_volume_docs = {
+    for name, s in var.robot_servers : name => compact(concat(
+      (s.ephemeral_max_size != "" ? s.ephemeral_max_size : var.ephemeral_max_size) != "" ? [
+        yamlencode({
+          apiVersion = "v1alpha1"
+          kind       = "VolumeConfig"
+          name       = "EPHEMERAL"
+          provisioning = {
+            diskSelector = {
+              match = "system_disk"
+            }
+            minSize = s.ephemeral_min_size != "" ? s.ephemeral_min_size : var.ephemeral_min_size
+            maxSize = s.ephemeral_max_size != "" ? s.ephemeral_max_size : var.ephemeral_max_size
+          }
+        })
+      ] : [],
+      [
+        for uv in(length(s.user_volumes) > 0 ? s.user_volumes : var.user_volumes) : yamlencode({
+          apiVersion = "v1alpha1"
+          kind       = "UserVolumeConfig"
+          name       = uv.name
+          provisioning = merge(
+            {
+              diskSelector = {
+                match = uv.disk_selector
+              }
+              grow = uv.grow
+            },
+            uv.min_size != "" ? { minSize = uv.min_size } : {},
+            uv.max_size != "" ? { maxSize = uv.max_size } : {}
+          )
+          filesystem = {
+            type = uv.filesystem_type
+          }
+        })
+      ]
+    ))
+  }
+
   server_metadata = {
     for name, s in var.robot_servers : name => {
       server_number = s.server_number
@@ -152,7 +191,7 @@ data "talos_machine_configuration" "robot_worker" {
   machine_secrets  = var.talos_machine_secrets
   talos_version    = var.talos_version
 
-  config_patches = [
+  config_patches = concat([
     yamlencode(merge(
       {
         machine = merge(
@@ -248,7 +287,7 @@ data "talos_machine_configuration" "robot_worker" {
         resolveMemberNames   = true
       }
     })
-  ]
+  ], local.storage_volume_docs[each.key])
 }
 
 locals {
@@ -285,7 +324,7 @@ resource "talos_machine_configuration_apply" "this" {
 
 locals {
   omni_robot_join_config = {
-    for name, s in local.server_metadata : name => join("\n---\n", compact([
+    for name, s in local.server_metadata : name => join("\n---\n", compact(concat([
       var.use_omni ? lookup(var.omni_join_configs, name, "") : "",
       var.use_omni ? yamlencode({
         apiVersion = "v1alpha1"
@@ -341,7 +380,7 @@ locals {
         length(s.labels) > 0 ? { labels = s.labels } : {},
         length(s.talos_taints) > 0 ? { taints = s.talos_taints } : {}
       )) : "",
-    ]))
+    ], var.use_omni ? local.storage_volume_docs[name] : [])))
   }
 }
 

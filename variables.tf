@@ -486,17 +486,52 @@ variable "robot_talos_schematic_id" {
   default     = ""
 }
 
+variable "robot_ephemeral_max_size" {
+  description = "Default maximum size for the Talos EPHEMERAL partition on target_disk across Robot servers (empty leaves EPHEMERAL uncapped)"
+  type        = string
+  default     = ""
+}
+
+variable "robot_ephemeral_min_size" {
+  description = "Default minimum size for the Talos EPHEMERAL partition on target_disk when robot_ephemeral_max_size or per-server ephemeral_max_size is set"
+  type        = string
+  default     = "20GiB"
+}
+
+variable "robot_user_volumes" {
+  description = "Default list of Talos UserVolumeConfig definitions applied to Robot servers unless overridden per server in robot_servers"
+  type = list(object({
+    name            = string
+    disk_selector   = string
+    min_size        = optional(string, "")
+    max_size        = optional(string, "")
+    grow            = optional(bool, true)
+    filesystem_type = optional(string, "xfs")
+  }))
+  default = []
+}
+
 variable "robot_servers" {
   description = "Map of Hetzner Robot dedicated servers to flash with Talos and join the cluster"
   type = map(object({
-    server_number = number
-    public_ip     = string
-    private_ip    = optional(string, "")
-    interface     = optional(string, "eth0")
-    target_disk   = optional(string, "/dev/nvme0n1")
-    wipe_disks    = optional(list(string), [])
-    labels        = optional(map(string), { workload = "llm", accelerator = "nvidia" })
-    taints        = optional(list(string), ["nvidia.com/gpu=present:NoSchedule"])
+    server_number      = number
+    public_ip          = string
+    private_ip         = optional(string, "")
+    interface          = optional(string, "eth0")
+    target_disk        = optional(string, "/dev/nvme0n1")
+    wipe_disks         = optional(list(string), [])
+    labels             = optional(map(string), { workload = "llm", accelerator = "nvidia" })
+    taints             = optional(list(string), ["nvidia.com/gpu=present:NoSchedule"])
+    ephemeral_min_size = optional(string, "")
+    ephemeral_max_size = optional(string, "")
+    user_volumes = optional(list(object({
+      name            = string
+      disk_selector   = string
+      min_size        = optional(string, "")
+      max_size        = optional(string, "")
+      grow            = optional(bool, true)
+      filesystem_type = optional(string, "xfs")
+    })), [])
   }))
   default = {}
 }

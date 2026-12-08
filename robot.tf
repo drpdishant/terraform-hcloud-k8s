@@ -25,6 +25,9 @@ module "robot_worker" {
   enable_kubespan                        = var.enable_kubespan
   kubespan_mtu                           = var.kubespan_mtu
   kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
+  ephemeral_min_size                     = var.robot_ephemeral_min_size
+  ephemeral_max_size                     = var.robot_ephemeral_max_size
+  user_volumes                           = var.robot_user_volumes
   robot_servers                          = var.robot_servers
 
   depends_on = [

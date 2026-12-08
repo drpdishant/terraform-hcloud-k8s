@@ -306,7 +306,7 @@ resource "omni_config_patch" "robot" {
   selector = {
     machine_set = omni_machine_set.robot[each.key].id
   }
-  data = join("\n---\n", compact([
+  data = join("\n---\n", compact(concat([
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "HostnameConfig"
@@ -388,7 +388,7 @@ resource "omni_config_patch" "robot" {
         } : {}
       )
     }) : "",
-  ]))
+  ], try(module.robot_worker[0].storage_config_docs[each.key], []))))
 }
 
 resource "omni_cluster_wait" "this" {
