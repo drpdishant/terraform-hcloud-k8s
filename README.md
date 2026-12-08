@@ -28,7 +28,7 @@ Add the module to your Terraform configuration:
 
 ```hcl
 module "k8s_cluster" {
-  source = "git@gitlab.com:drpdishant/terraform-hcloud-k8s.git"
+  source = "git::https://gitlab.com/theseusorg/terraform-hcloud-k8s.git" # Or pin a release tag: ?ref=v1.0.0-alpha.1
 
   hcloud_token   = var.hcloud_token
   location       = "fsn1"
