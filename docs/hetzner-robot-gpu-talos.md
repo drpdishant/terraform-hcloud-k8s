@@ -78,6 +78,7 @@ robot_user_volumes = [
     name          = "models" # Mounted at /var/mnt/models
     disk_selector = "system_disk"
     min_size      = "50GiB"
+    max_size      = "700GiB" # Required when sharing system_disk so grow=true leaves room for EPHEMERAL
   },
   {
     name          = "data" # Mounted at /var/mnt/data on secondary NVMe
