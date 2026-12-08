@@ -83,6 +83,10 @@ robot_user_volumes = [
     name          = "data" # Mounted at /var/mnt/data on secondary NVMe
     disk_selector = "disk.transport == \"nvme\" && !system_disk"
     min_size      = "50GiB"
+    encryption = {
+      provider = "luks2"
+      keys     = [{ slot = 0, node_id = true }] # Or tpm = true / kms_endpoint
+    }
   }
 ]
 

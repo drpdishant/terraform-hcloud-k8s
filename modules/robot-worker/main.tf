@@ -19,24 +19,53 @@ locals {
         })
       ] : [],
       [
-        for uv in(length(s.user_volumes) > 0 ? s.user_volumes : var.user_volumes) : yamlencode({
-          apiVersion = "v1alpha1"
-          kind       = "UserVolumeConfig"
-          name       = uv.name
-          provisioning = merge(
-            {
-              diskSelector = {
-                match = uv.disk_selector
-              }
-              grow = uv.grow
-            },
-            uv.min_size != "" ? { minSize = uv.min_size } : {},
-            uv.max_size != "" ? { maxSize = uv.max_size } : {}
-          )
-          filesystem = {
-            type = uv.filesystem_type
-          }
-        })
+        for uv in(length(s.user_volumes) > 0 ? s.user_volumes : var.user_volumes) : yamlencode(merge(
+          {
+            apiVersion = "v1alpha1"
+            kind       = "UserVolumeConfig"
+            name       = uv.name
+            provisioning = merge(
+              {
+                diskSelector = {
+                  match = uv.disk_selector
+                }
+                grow = uv.grow
+              },
+              uv.min_size != "" ? { minSize = uv.min_size } : {},
+              uv.max_size != "" ? { maxSize = uv.max_size } : {}
+            )
+            filesystem = {
+              type = uv.filesystem_type
+            }
+          },
+          uv.encryption != null ? {
+            encryption = merge(
+              {
+                provider = uv.encryption.provider
+                keys = length(uv.encryption.keys) > 0 ? [
+                  for k in uv.encryption.keys : merge(
+                    { slot = k.slot },
+                    k.node_id ? { nodeID = {} } : {},
+                    k.tpm ? {
+                      tpm = k.tpm_check_secureboot_status != null ? {
+                        checkSecurebootStatusOnEnroll = k.tpm_check_secureboot_status
+                      } : {}
+                    } : {},
+                    k.static_passphrase != "" ? {
+                      static = { passphrase = k.static_passphrase }
+                    } : {},
+                    k.kms_endpoint != "" ? {
+                      kms = { endpoint = k.kms_endpoint }
+                    } : {}
+                  )
+                ] : [{ slot = 0, nodeID = {} }]
+              },
+              uv.encryption.cipher != "" ? { cipher = uv.encryption.cipher } : {},
+              uv.encryption.block_size != null ? { blockSize = uv.encryption.block_size } : {},
+              length(uv.encryption.options) > 0 ? { options = uv.encryption.options } : {}
+            )
+          } : {}
+        ))
       ]
     ))
   }

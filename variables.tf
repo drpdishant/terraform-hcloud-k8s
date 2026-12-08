@@ -507,6 +507,20 @@ variable "robot_user_volumes" {
     max_size        = optional(string, "")
     grow            = optional(bool, true)
     filesystem_type = optional(string, "xfs")
+    encryption = optional(object({
+      provider   = optional(string, "luks2")
+      cipher     = optional(string, "")
+      block_size = optional(number, null)
+      options    = optional(list(string), [])
+      keys = optional(list(object({
+        slot                        = optional(number, 0)
+        node_id                     = optional(bool, false)
+        tpm                         = optional(bool, false)
+        tpm_check_secureboot_status = optional(bool, null)
+        static_passphrase           = optional(string, "")
+        kms_endpoint                = optional(string, "")
+      })), [])
+    }), null)
   }))
   default = []
 }
@@ -531,6 +545,20 @@ variable "robot_servers" {
       max_size        = optional(string, "")
       grow            = optional(bool, true)
       filesystem_type = optional(string, "xfs")
+      encryption = optional(object({
+        provider   = optional(string, "luks2")
+        cipher     = optional(string, "")
+        block_size = optional(number, null)
+        options    = optional(list(string), [])
+        keys = optional(list(object({
+          slot                        = optional(number, 0)
+          node_id                     = optional(bool, false)
+          tpm                         = optional(bool, false)
+          tpm_check_secureboot_status = optional(bool, null)
+          static_passphrase           = optional(string, "")
+          kms_endpoint                = optional(string, "")
+        })), [])
+      }), null)
     })), [])
   }))
   default = {}
