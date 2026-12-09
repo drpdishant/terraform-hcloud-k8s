@@ -420,6 +420,8 @@ resource "omni_cluster_wait" "this" {
     omni_config_patch.cilium_cni,
     omni_config_patch.node_tuning,
     omni_config_patch.robot,
+    omni_config_patch.worker_ephemeral_encryption,
+    omni_config_patch.worker_user_volume,
   ]
 }
 
@@ -574,6 +576,18 @@ resource "omni_kubernetes_manifest" "hcloud_csi" {
   depends_on = [omni_kubernetes_manifest.hcloud_ccm]
 }
 
+resource "omni_kubernetes_manifest" "hcloud_csi_encryption" {
+  count = local.use_omni_provider && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption ? 1 : 0
+
+  cluster = omni_cluster.this[0].name
+  name    = "hcloud-csi-encryption"
+  weight  = 210
+  mode    = "full"
+  data    = sensitive(local.hcloud_csi_encryption_manifest)
+
+  depends_on = [omni_kubernetes_manifest.hcloud_csi]
+}
+
 resource "null_resource" "omni_flannel_patch" {
   count = local.use_omni_provider && var.enable_hcloud_ccm && var.omni_talos_cni == "flannel" ? 1 : 0
 
@@ -669,9 +683,42 @@ locals {
     for group_name, _ in var.worker_groups : group_name => join("\n---\n", compact([
       try(data.omni_machine_join_config.karpenter[group_name].config, ""),
       local.omni_trusted_roots_doc,
-      local.omni_worker_nat_route_doc
+      local.omni_worker_nat_route_doc,
+      module.worker.ephemeral_volume_config_doc
     ]))
   }
+
+  omni_ephemeral_machine_sets = local.use_omni_provider && module.worker.ephemeral_volume_config_doc != "" ? merge(
+    length(local.worker_nodes) > 0 ? {
+      workers = omni_machine_set.workers[0].id
+    } : {},
+    local.enable_omni_karpenter ? {
+      for group_name, _ in var.worker_groups :
+      "karpenter-${group_name}" => omni_machine_set.karpenter[group_name].id
+    } : {}
+  ) : {}
+}
+
+resource "omni_config_patch" "worker_ephemeral_encryption" {
+  for_each = local.omni_ephemeral_machine_sets
+
+  name    = "${each.key}-ephemeral-encryption"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = each.value
+  }
+  data = module.worker.ephemeral_volume_config_doc
+}
+
+resource "omni_config_patch" "worker_user_volume" {
+  for_each = local.use_omni_provider ? module.worker.worker_volume_config_docs : {}
+
+  name    = "worker-${each.key}-user-volume"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    cluster_machine = omni_machine_wait.worker[each.key].machine_id
+  }
+  data = each.value
 }
 
 data "omni_machine_join_config" "karpenter" {

@@ -41,16 +41,20 @@ module "worker" {
   worker_volume_ids = {
     for k, v in hcloud_volume.worker_vol : k => v.id
   }
-  talos_version                          = var.talos_version
-  talos_machine_secrets                  = !var.omni_only && var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
-  network_cidr                           = var.network_cidr
-  subnetwork_cidr                        = var.subnetwork_cidr
-  enable_public_ipv4                     = !var.enable_nat_gateway
-  enable_hcloud_ccm                      = var.enable_hcloud_ccm
-  enable_talos_disk_encryption           = var.enable_talos_disk_encryption
-  enable_kubespan                        = var.enable_kubespan
-  kubespan_mtu                           = var.kubespan_mtu
-  kubespan_advertise_kubernetes_networks = var.kubespan_advertise_kubernetes_networks
+  talos_version                                  = var.talos_version
+  talos_machine_secrets                          = !var.omni_only && var.k8s_distro == "talos" ? module.talos[0].machine_secrets : null
+  network_cidr                                   = var.network_cidr
+  subnetwork_cidr                                = var.subnetwork_cidr
+  enable_public_ipv4                             = !var.enable_nat_gateway
+  enable_hcloud_ccm                              = var.enable_hcloud_ccm
+  enable_talos_disk_encryption                   = var.enable_talos_disk_encryption
+  enable_talos_worker_ephemeral_encryption       = var.enable_talos_worker_ephemeral_encryption
+  talos_worker_ephemeral_encryption_key_provider = var.talos_worker_ephemeral_encryption_key_provider
+  talos_worker_ephemeral_encryption_kms_endpoint = var.talos_worker_ephemeral_encryption_kms_endpoint
+  talos_worker_ephemeral_encryption_passphrase   = var.talos_worker_ephemeral_encryption_passphrase
+  enable_kubespan                                = var.enable_kubespan
+  kubespan_mtu                                   = var.kubespan_mtu
+  kubespan_advertise_kubernetes_networks         = var.kubespan_advertise_kubernetes_networks
 }
 
 # Worker Node Server Instances
@@ -77,7 +81,20 @@ resource "hcloud_server" "k8s_worker" {
     network_id = hcloud_network.k8s_net.id
   }
 
-  user_data = var.k8s_distro == "talos" && local.is_omni_talos ? (local.use_omni_provider ? join("\n---\n", compact([data.omni_machine_join_config.worker[each.key].config, local.omni_trusted_roots_doc])) : (local.use_external_omni ? local.omni_siderolink_user_data : null)) : module.worker.user_data[each.key]
+  user_data = var.k8s_distro == "talos" && local.is_omni_talos ? (
+    local.use_omni_provider ? join("\n---\n", compact([
+      data.omni_machine_join_config.worker[each.key].config,
+      local.omni_trusted_roots_doc,
+      module.worker.ephemeral_volume_config_doc,
+      lookup(module.worker.worker_volume_config_docs, each.key, ""),
+      ])) : (
+      local.use_external_omni ? join("\n---\n", compact([
+        local.omni_siderolink_user_data,
+        module.worker.ephemeral_volume_config_doc,
+        lookup(module.worker.worker_volume_config_docs, each.key, ""),
+      ])) : null
+    )
+  ) : module.worker.user_data[each.key]
 
   depends_on = [
     hcloud_network_subnet.k8s_subnet,

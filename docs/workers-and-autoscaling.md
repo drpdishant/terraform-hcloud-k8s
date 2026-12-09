@@ -18,6 +18,7 @@ worker_groups = {
     fallback_node_types = ["cpx22", "cx33"]
     fallback_locations  = ["nbg1", "hel1"]
     volume_size         = 10
+    encrypt_volume      = true # Optional: Talos UserVolumeConfig LUKS2 encryption for static worker_groups (count > 0)
     labels              = { role = "general", tier = "app" }
     taints              = []
   }
@@ -34,7 +35,14 @@ worker_groups = {
 ```
 
 - **Terraform-Managed Workers** ([`workers.tf`](../workers.tf)): Creates `count` `hcloud_server.k8s_worker` instances per group, optional `hcloud_volume.worker_vol` disks when `volume_size > 0`, and tags servers with `hcloud/node-group = <group>` and `managed-by = "terraform"`.
-- **Distro Templates** ([`modules/worker/`](../modules/worker/)): Renders `cloud-init` (`k3s` / `rke2`) or `talos_machine_configuration` (`talos`) per group, applying `labels` and `taints`.
+- **Distro Templates** ([`modules/worker/`](../modules/worker/)): Renders `cloud-init` (`k3s` / `rke2`) or `talos_machine_configuration` (`talos`) per group, applying `labels`, `taints`, optional `UserVolumeConfig` for attached `hcloud_volume.worker_vol` (`encrypt_volume = true` for LUKS2), and optional `EPHEMERAL`-only LUKS2 (`enable_talos_worker_ephemeral_encryption = true`).
+
+### Snapshot-Compatible LUKS2 Encryption Options for Talos Workers
+1. **Persistent PVCs (`enable_hcloud_csi_encryption = true`)**: Deploys `Secret/hcloud-csi-encryption` and a LUKS-encrypted `StorageClass` (`hcloud-volumes-encrypted`, configurable via `hcloud_csi_encrypted_storage_class_name` and `hcloud_csi_encrypted_storage_class_default`) alongside `hcloud-csi` for both standalone and Omni Talos clusters.
+2. **Static Worker Volumes (`worker_groups.<name>.encrypt_volume = true` with `volume_size > 0`)**: Emits a Talos `UserVolumeConfig` (`name = volume_name`, default `"data"`, mounted at `/var/mnt/<name>`) targeting the unformatted attached `hcloud_volume.worker_vol` with `luks2` (`nodeID`, `kms`, `tpm`, or `static`).
+3. **Ephemeral Runtime Partition (`enable_talos_worker_ephemeral_encryption = true`)**: Emits a `VolumeConfig` for `EPHEMERAL` (`/var`) only (leaving `STATE` untouched for compatibility with `hcloud-*.raw.xz` snapshots where `EPHEMERAL` is unformatted) across static workers and Karpenter `karpenter-userdata-*` Secrets, configurable via `talos_worker_ephemeral_encryption_key_provider` (`"nodeID"`, `"kms"`, `"tpm"`, or `"static"`).
+
+> **Future Plan (HashiCorp Vault KMS)**: See [Talos & Omni — Future Plan: HashiCorp Vault KMS & Secret Integration](talos-and-omni.md#5-future-plan-hashicorp-vault-kms--secret-integration) for wiring Vault Transit (via a gRPC KMS proxy) and External Secrets Operator (`ClusterSecretStore/vault`) into `kms` and `hcloud-csi` encryption.
 
 ---
 

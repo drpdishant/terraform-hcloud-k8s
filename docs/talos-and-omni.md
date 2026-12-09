@@ -15,7 +15,7 @@ When `enable_omni = false` (standalone mode), this module automatically:
 4. Installs **Cilium** (`cilium_version`, default `1.20.5`) with `kubeProxyReplacement = true`, KubePrism (`127.0.0.1:7445`), and `operator.replicas = 2` (when `server_count >= 2`) via [`cni.tf`](../cni.tf).
 5. When `enable_hcloud_ccm = true` (default), deploys **`hcloud-cloud-controller-manager`** (with `networking.enabled = true` and `HCLOUD_NETWORK_ROUTES_ENABLED = "false"` so Cilium VXLAN handles pod routing while Hetzner CCM manages node topology labels and LoadBalancers) and **`hcloud-csi`** (providing the default `hcloud-volumes` `StorageClass`).
 
-> **Note on Disk Encryption (`enable_talos_disk_encryption`)**: Pre-formatted `hcloud-*.raw.xz` snapshots cannot encrypt the `STATE` partition in-place, so `enable_talos_disk_encryption` defaults to `false`. Set it to `true` only for fresh ISO/PXE-based installations.
+> **Note on Disk Encryption (`enable_talos_disk_encryption` vs. Worker Options)**: Pre-formatted `hcloud-*.raw.xz` snapshots cannot encrypt the `STATE` partition in-place, so `enable_talos_disk_encryption` defaults to `false` (for fresh ISO/PXE-based installations). For workers booted from snapshots, use `enable_hcloud_csi_encryption = true` (LUKS `StorageClass` for PVCs), `worker_groups.<name>.encrypt_volume = true` (LUKS2 `UserVolumeConfig` on attached `hcloud_volume.worker_vol`), and/or `enable_talos_worker_ephemeral_encryption = true` (`EPHEMERAL`-only `VolumeConfig` when `EPHEMERAL` is unformatted in the snapshot).
 
 ### Private-Only Workers & NAT Gateway (`enable_nat_gateway = true`)
 
@@ -390,3 +390,28 @@ module "k8s_cluster" {
   omni_ca_cert    = var.omni_ca_cert # Optional PEM CA cert
 }
 ```
+
+---
+
+## 5. Future Plan: HashiCorp Vault KMS & Secret Integration
+
+To replace `nodeID` keys or Terraform-managed `hcloud-csi` passphrases with centralized HashiCorp Vault key management in a future iteration:
+
+### A. Talos Node Disks (`EPHEMERAL` / `UserVolumeConfig`) via Vault Transit + KMS Proxy
+Talos's `kms` key provider speaks Sidero Labs' gRPC KMS protocol (`Seal` / `Unseal`), whereas Vault's Transit Secrets Engine exposes an HTTP REST API (`/v1/transit/encrypt/...` and `/v1/transit/decrypt/...`). Connecting them requires:
+
+1. **Vault Transit Engine**: Enable `transit` on Vault and create a dedicated key (e.g., `transit/keys/talos-luks2`) with a policy allowing `update` on `transit/encrypt/*` and `transit/decrypt/*`.
+2. **External Talos-to-Vault KMS gRPC Proxy**: Run a lightweight gRPC KMS bridge (e.g., `talos-kms-vault`) **outside** the target Kubernetes cluster (for example alongside Vault or on the Omni management host) behind HTTPS TLS so Talos nodes can unseal disks at early boot before CNI/kubelet start.
+3. **Terraform Configuration**:
+   ```hcl
+   enable_talos_worker_ephemeral_encryption       = true
+   talos_worker_ephemeral_encryption_key_provider = "kms"
+   talos_worker_ephemeral_encryption_kms_endpoint = "https://kms.example.com:4443"
+   ```
+   *(For static Cloud or Robot `UserVolumeConfig` disks, set `volume_encryption_key_provider = "kms"` and `volume_encryption_kms_endpoint`, or `kms_endpoint` in `robot_user_volumes`.)*
+
+### B. `hcloud-csi` PVCs via External Secrets Operator + Vault KV v2
+Instead of storing `hcloud_csi_encryption_passphrase` in Terraform state (`enable_hcloud_csi_encryption = true`):
+
+1. Store `encryption-passphrase` in Vault KV v2 (e.g., `main/infra/hcloud-csi`).
+2. Leave `enable_hcloud_csi_encryption = false` in Terraform (or add an `existing_secret` toggle) and manage `ExternalSecret/hcloud-csi-encryption` + `StorageClass/hcloud-volumes-encrypted` in GitOps/Flux referencing your `ClusterSecretStore` (`vault`).

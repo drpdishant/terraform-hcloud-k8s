@@ -1,29 +1,82 @@
+resource "random_password" "hcloud_csi_encryption" {
+  count   = !var.omni_only && var.k8s_distro == "talos" && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption && nonsensitive(var.hcloud_csi_encryption_passphrase == "") ? 1 : 0
+  length  = 32
+  special = false
+}
+
+locals {
+  effective_hcloud_csi_passphrase = !var.omni_only && var.k8s_distro == "talos" && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption ? (
+    nonsensitive(var.hcloud_csi_encryption_passphrase != "") ? var.hcloud_csi_encryption_passphrase : random_password.hcloud_csi_encryption[0].result
+  ) : ""
+
+  hcloud_csi_encryption_manifest = !var.omni_only && var.k8s_distro == "talos" && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption ? join("\n---\n", [
+    yamlencode({
+      apiVersion = "v1"
+      kind       = "Secret"
+      metadata = {
+        name      = "hcloud-csi-encryption"
+        namespace = "kube-system"
+      }
+      type = "Opaque"
+      stringData = {
+        "encryption-passphrase" = local.effective_hcloud_csi_passphrase
+      }
+    }),
+    yamlencode({
+      apiVersion = "storage.k8s.io/v1"
+      kind       = "StorageClass"
+      metadata = merge(
+        {
+          name = var.hcloud_csi_encrypted_storage_class_name
+        },
+        var.hcloud_csi_encrypted_storage_class_default ? {
+          annotations = {
+            "storageclass.kubernetes.io/is-default-class" = "true"
+          }
+        } : {}
+      )
+      provisioner          = "csi.hetzner.cloud"
+      reclaimPolicy        = "Delete"
+      volumeBindingMode    = "WaitForFirstConsumer"
+      allowVolumeExpansion = true
+      parameters = {
+        "csi.storage.k8s.io/node-publish-secret-name"      = "hcloud-csi-encryption"
+        "csi.storage.k8s.io/node-publish-secret-namespace" = "kube-system"
+      }
+    })
+  ]) : ""
+}
+
 # Install Cilium CNI via Helm for Talos (standalone) and K3s (RKE2 uses built-in rke2-cilium)
 resource "null_resource" "cilium" {
   count = !var.omni_only && ((var.k8s_distro == "talos" && !local.is_omni_talos) || var.k8s_distro == "k3s") ? 1 : 0
 
   triggers = {
-    cni_tf_sha        = filesha256("${path.module}/cni.tf")
-    cilium_version    = var.cilium_version
-    server_id         = hcloud_server.k8s_server[0].id
-    k8s_distro        = var.k8s_distro
-    server_count      = var.server_count
-    enable_hcloud_ccm = var.enable_hcloud_ccm
+    cni_tf_sha                     = filesha256("${path.module}/cni.tf")
+    cilium_version                 = var.cilium_version
+    server_id                      = hcloud_server.k8s_server[0].id
+    k8s_distro                     = var.k8s_distro
+    server_count                   = var.server_count
+    enable_hcloud_ccm              = var.enable_hcloud_ccm
+    enable_hcloud_csi_encryption   = var.enable_hcloud_csi_encryption
+    hcloud_csi_encryption_manifest = sha256(local.hcloud_csi_encryption_manifest)
   }
 
   provisioner "local-exec" {
     interpreter = ["bash", "-c"]
     environment = {
-      K8S_DISTRO        = var.k8s_distro
-      CP_IP             = hcloud_server.k8s_server[0].ipv4_address
-      LB_IP             = hcloud_load_balancer.k8s_lb[0].ipv4
-      CILIUM_VERSION    = var.cilium_version
-      OPERATOR_REPLICAS = var.server_count >= 2 ? "2" : "1"
-      ENABLE_HCLOUD_CCM = var.enable_hcloud_ccm ? "true" : "false"
-      HCLOUD_TOKEN_VAL  = var.hcloud_token
-      HCLOUD_NETWORK_ID = tostring(hcloud_network.k8s_net.id)
-      KUBECONFIG_RAW    = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
-      SSH_PRIV_KEY      = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
+      K8S_DISTRO                         = var.k8s_distro
+      CP_IP                              = hcloud_server.k8s_server[0].ipv4_address
+      LB_IP                              = hcloud_load_balancer.k8s_lb[0].ipv4
+      CILIUM_VERSION                     = var.cilium_version
+      OPERATOR_REPLICAS                  = var.server_count >= 2 ? "2" : "1"
+      ENABLE_HCLOUD_CCM                  = var.enable_hcloud_ccm ? "true" : "false"
+      ENABLE_HCLOUD_CSI_ENCRYPTION       = var.enable_hcloud_csi_encryption ? "true" : "false"
+      HCLOUD_CSI_ENCRYPTION_MANIFEST_B64 = base64encode(local.hcloud_csi_encryption_manifest)
+      HCLOUD_TOKEN_VAL                   = var.hcloud_token
+      HCLOUD_NETWORK_ID                  = tostring(hcloud_network.k8s_net.id)
+      KUBECONFIG_RAW                     = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
+      SSH_PRIV_KEY                       = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""
     }
     command = replace(<<-EOT
       set -euo pipefail
@@ -98,6 +151,10 @@ resource "null_resource" "cilium" {
           --set "controller.tolerations[0].operator=Exists" \
           --set "controller.tolerations[0].effect=NoSchedule" \
           --wait --timeout 180s
+
+        if [ "$ENABLE_HCLOUD_CSI_ENCRYPTION" = "true" ]; then
+          printf '%s' "$HCLOUD_CSI_ENCRYPTION_MANIFEST_B64" | base64 -d | kubectl apply -f -
+        fi
       fi
     EOT
     , "\r", "")

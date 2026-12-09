@@ -34,15 +34,113 @@ locals {
   worker_nodes = merge([
     for group_name, group in var.worker_groups : {
       for idx in range(group.count) : "${group_name}-${idx + 1}" => {
-        group       = group_name
-        index       = idx + 1
-        node_type   = group.node_type
-        volume_size = group.volume_size
-        labels      = merge(group.labels, { "hcloud/node-group" = group_name })
-        taints      = group.taints
+        group                          = group_name
+        index                          = idx + 1
+        node_type                      = group.node_type
+        volume_size                    = group.volume_size
+        encrypt_volume                 = group.encrypt_volume
+        volume_name                    = group.volume_name
+        volume_filesystem_type         = group.volume_filesystem_type
+        volume_encryption_key_provider = group.volume_encryption_key_provider
+        volume_encryption_kms_endpoint = group.volume_encryption_kms_endpoint
+        volume_encryption_passphrase   = group.volume_encryption_passphrase
+        volume_encryption_cipher       = group.volume_encryption_cipher
+        labels                         = merge(group.labels, { "hcloud/node-group" = group_name })
+        taints                         = group.taints
       }
     }
   ]...)
+
+  encryption_specs_input = merge(
+    var.k8s_distro == "talos" && var.enable_talos_worker_ephemeral_encryption && !var.enable_talos_disk_encryption ? {
+      ephemeral = {
+        key_provider = var.talos_worker_ephemeral_encryption_key_provider
+        kms_endpoint = var.talos_worker_ephemeral_encryption_kms_endpoint
+        passphrase   = var.talos_worker_ephemeral_encryption_passphrase
+        cipher       = ""
+      }
+    } : {},
+    {
+      for k, w in local.worker_nodes : "vol-${k}" => {
+        key_provider = w.volume_encryption_key_provider
+        kms_endpoint = w.volume_encryption_kms_endpoint
+        passphrase   = w.volume_encryption_passphrase
+        cipher       = w.volume_encryption_cipher
+      }
+      if var.k8s_distro == "talos" && w.volume_size > 0 && w.encrypt_volume
+    }
+  )
+
+  luks2_encryption_blocks = {
+    for id, spec in local.encryption_specs_input : id => merge(
+      {
+        provider = "luks2"
+        keys = [
+          merge(
+            { slot = 0 },
+            lookup({
+              nodeID = { nodeID = {} }
+              tpm    = { tpm = {} }
+              kms    = { kms = { endpoint = spec.kms_endpoint } }
+              static = { static = { passphrase = spec.passphrase } }
+            }, spec.key_provider, { nodeID = {} })
+          )
+        ]
+      },
+      spec.cipher != "" ? { cipher = spec.cipher } : {}
+    )
+  }
+
+  # EPHEMERAL-only LUKS2 VolumeConfig for Talos workers (skips STATE so snapshots with pre-formatted STATE keep booting)
+  ephemeral_volume_config_doc = contains(keys(local.luks2_encryption_blocks), "ephemeral") ? yamlencode({
+    apiVersion = "v1alpha1"
+    kind       = "VolumeConfig"
+    name       = "EPHEMERAL"
+    provisioning = {
+      diskSelector = {
+        match = "system_disk"
+      }
+      grow = true
+    }
+    encryption = local.luks2_encryption_blocks["ephemeral"]
+  }) : ""
+
+  # Per-instance UserVolumeConfig for attached Hetzner Cloud Volumes (hcloud_volume.worker_vol) on Talos workers
+  worker_volume_config_docs = {
+    for k, w in local.worker_nodes : k => yamlencode(merge(
+      {
+        apiVersion = "v1alpha1"
+        kind       = "UserVolumeConfig"
+        name       = w.volume_name
+        provisioning = {
+          diskSelector = {
+            match = lookup(var.worker_volume_ids, k, "") != "" ? "'/dev/disk/by-id/scsi-0HC_Volume_${var.worker_volume_ids[k]}' in disk.symlinks && !system_disk" : "disk.transport == 'scsi' && !system_disk"
+          }
+          minSize = "1GiB"
+          grow    = true
+        }
+        filesystem = {
+          type = w.volume_filesystem_type
+        }
+      },
+      w.encrypt_volume ? {
+        encryption = local.luks2_encryption_blocks["vol-${k}"]
+      } : {}
+    ))
+    if var.k8s_distro == "talos" && w.volume_size > 0
+  }
+}
+
+check "talos_worker_encryption_inputs" {
+  assert {
+    condition = alltrue([
+      for _, spec in local.encryption_specs_input : (
+        (spec.key_provider != "kms" || spec.kms_endpoint != "") &&
+        (spec.key_provider != "static" || nonsensitive(spec.passphrase != ""))
+      )
+    ])
+    error_message = "KMS encryption requires a non-empty kms_endpoint and static encryption requires a non-empty passphrase."
+  }
 }
 
 data "talos_machine_configuration" "worker" {
@@ -54,7 +152,7 @@ data "talos_machine_configuration" "worker" {
   machine_secrets  = var.talos_machine_secrets
   talos_version    = var.talos_version
 
-  config_patches = [
+  config_patches = compact([
     yamlencode(merge(
       {
         machine = merge(
@@ -149,8 +247,9 @@ data "talos_machine_configuration" "worker" {
         forwardKubeDNSToHost = true
         resolveMemberNames   = true
       }
-    })
-  ]
+    }),
+    local.ephemeral_volume_config_doc
+  ])
 }
 
 locals {
@@ -214,21 +313,21 @@ locals {
           labels           = w.labels
           taints           = w.taints
           }) : (
-          var.k8s_distro == "talos" && !var.enable_omni ? join("\n---\n", [
-            for doc in split("\n---\n", local.group_user_data[w.group]) :
-            doc if !strcontains(doc, "kind: HostnameConfig")
-            ]) != "" ? join("\n---\n", [
-            join("\n---\n", [
+          var.k8s_distro == "talos" && !var.enable_omni ? join("\n---\n", compact(concat(
+            [
               for doc in split("\n---\n", local.group_user_data[w.group]) :
               doc if !strcontains(doc, "kind: HostnameConfig")
-            ]),
-            yamlencode({
-              apiVersion = "v1alpha1"
-              kind       = "HostnameConfig"
-              auto       = "off"
-              hostname   = "${var.cluster_prefix != "" ? var.cluster_prefix : var.cluster_name}-wk-${k}"
-            })
-          ]) : local.group_user_data[w.group] : local.group_user_data[w.group]
+            ],
+            [
+              yamlencode({
+                apiVersion = "v1alpha1"
+                kind       = "HostnameConfig"
+                auto       = "off"
+                hostname   = "${var.cluster_prefix != "" ? var.cluster_prefix : var.cluster_name}-wk-${k}"
+              }),
+              lookup(local.worker_volume_config_docs, k, "")
+            ]
+          ))) : local.group_user_data[w.group]
         )
       )
     )

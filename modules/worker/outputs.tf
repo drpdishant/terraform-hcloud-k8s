@@ -19,3 +19,15 @@ output "group_user_data" {
   value       = local.group_user_data
   sensitive   = true
 }
+
+output "ephemeral_volume_config_doc" {
+  description = "Talos VolumeConfig YAML document for EPHEMERAL LUKS2 encryption (empty string when disabled)"
+  value       = local.ephemeral_volume_config_doc
+  sensitive   = true
+}
+
+output "worker_volume_config_docs" {
+  description = "Map of per-worker Talos UserVolumeConfig YAML documents keyed by '<group>-<index>'"
+  value       = local.worker_volume_config_docs
+  sensitive   = true
+}

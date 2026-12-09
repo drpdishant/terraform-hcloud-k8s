@@ -136,3 +136,14 @@ output "talos_snapshot_id" {
   description = "Hetzner Cloud snapshot/image ID for Talos Linux (either var.talos_image or auto-built imager_image.talos[0].image_id)"
   value       = !var.omni_only && var.k8s_distro == "talos" ? (var.talos_image != "" ? var.talos_image : try(imager_image.talos[0].image_id, null)) : null
 }
+
+output "hcloud_csi_encrypted_storage_class" {
+  description = "Name of the LUKS-encrypted StorageClass created for hcloud-csi (null if enable_hcloud_csi_encryption = false)"
+  value       = !var.omni_only && var.k8s_distro == "talos" && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption ? var.hcloud_csi_encrypted_storage_class_name : null
+}
+
+output "hcloud_csi_encryption_passphrase" {
+  description = "Effective LUKS encryption passphrase for hcloud-csi (null if enable_hcloud_csi_encryption = false)"
+  value       = !var.omni_only && var.k8s_distro == "talos" && var.enable_hcloud_ccm && var.enable_hcloud_csi_encryption ? local.effective_hcloud_csi_passphrase : null
+  sensitive   = true
+}

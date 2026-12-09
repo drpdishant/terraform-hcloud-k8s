@@ -51,15 +51,22 @@ variable "omni_ip" {
 variable "worker_groups" {
   description = "Map of worker node groups with count, min_count, max_count, node_type, fallback_node_types, fallback_locations, volume_size, labels, and taints"
   type = map(object({
-    count               = optional(number, 1)
-    min_count           = optional(number)
-    max_count           = optional(number)
-    node_type           = optional(string, "cx23")
-    fallback_node_types = optional(list(string), [])
-    fallback_locations  = optional(list(string), [])
-    volume_size         = optional(number, 0)
-    labels              = optional(map(string), {})
-    taints              = optional(list(string), [])
+    count                          = optional(number, 1)
+    min_count                      = optional(number)
+    max_count                      = optional(number)
+    node_type                      = optional(string, "cx23")
+    fallback_node_types            = optional(list(string), [])
+    fallback_locations             = optional(list(string), [])
+    volume_size                    = optional(number, 0)
+    encrypt_volume                 = optional(bool, false)
+    volume_name                    = optional(string, "data")
+    volume_filesystem_type         = optional(string, "xfs")
+    volume_encryption_key_provider = optional(string, "nodeID")
+    volume_encryption_kms_endpoint = optional(string, "")
+    volume_encryption_passphrase   = optional(string, "")
+    volume_encryption_cipher       = optional(string, "")
+    labels                         = optional(map(string), {})
+    taints                         = optional(list(string), [])
   }))
   default = {}
 }
@@ -111,6 +118,31 @@ variable "enable_talos_disk_encryption" {
   description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs)"
   type        = bool
   default     = false
+}
+
+variable "enable_talos_worker_ephemeral_encryption" {
+  description = "Enable LUKS2 encryption via VolumeConfig for Talos worker EPHEMERAL (/var) partition only"
+  type        = bool
+  default     = false
+}
+
+variable "talos_worker_ephemeral_encryption_key_provider" {
+  description = "Key provider for Talos worker EPHEMERAL LUKS2 encryption ('nodeID', 'kms', 'tpm', or 'static')"
+  type        = string
+  default     = "nodeID"
+}
+
+variable "talos_worker_ephemeral_encryption_kms_endpoint" {
+  description = "KMS endpoint URL when talos_worker_ephemeral_encryption_key_provider = 'kms'"
+  type        = string
+  default     = ""
+}
+
+variable "talos_worker_ephemeral_encryption_passphrase" {
+  description = "Static passphrase when talos_worker_ephemeral_encryption_key_provider = 'static'"
+  type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "enable_kubespan" {

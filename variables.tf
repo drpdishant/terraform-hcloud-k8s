@@ -269,15 +269,22 @@ variable "cluster_token" {
 variable "worker_groups" {
   description = "Map of worker node groups with configurable count, min_count, max_count, node_type, fallback_node_types, fallback_locations, volume_size (GB), Kubernetes labels, and taints"
   type = map(object({
-    count               = optional(number, 1)
-    min_count           = optional(number)
-    max_count           = optional(number)
-    node_type           = optional(string, "cx23")
-    fallback_node_types = optional(list(string), [])
-    fallback_locations  = optional(list(string), [])
-    volume_size         = optional(number, 0)
-    labels              = optional(map(string), {})
-    taints              = optional(list(string), [])
+    count                          = optional(number, 1)
+    min_count                      = optional(number)
+    max_count                      = optional(number)
+    node_type                      = optional(string, "cx23")
+    fallback_node_types            = optional(list(string), [])
+    fallback_locations             = optional(list(string), [])
+    volume_size                    = optional(number, 0)
+    encrypt_volume                 = optional(bool, false)
+    volume_name                    = optional(string, "data")
+    volume_filesystem_type         = optional(string, "xfs")
+    volume_encryption_key_provider = optional(string, "nodeID")
+    volume_encryption_kms_endpoint = optional(string, "")
+    volume_encryption_passphrase   = optional(string, "")
+    volume_encryption_cipher       = optional(string, "")
+    labels                         = optional(map(string), {})
+    taints                         = optional(list(string), [])
   }))
   default = {}
 }
@@ -366,6 +373,31 @@ variable "enable_hcloud_ccm" {
   default     = true
 }
 
+variable "enable_hcloud_csi_encryption" {
+  description = "Deploy a LUKS-encrypted StorageClass backed by a Secret (hcloud-csi-encryption) for hcloud-csi PVCs on Talos clusters"
+  type        = bool
+  default     = false
+}
+
+variable "hcloud_csi_encryption_passphrase" {
+  description = "Passphrase for hcloud-csi LUKS encryption Secret (auto-generated if empty when enable_hcloud_csi_encryption = true)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "hcloud_csi_encrypted_storage_class_name" {
+  description = "Name of the LUKS-encrypted StorageClass created when enable_hcloud_csi_encryption = true"
+  type        = string
+  default     = "hcloud-volumes-encrypted"
+}
+
+variable "hcloud_csi_encrypted_storage_class_default" {
+  description = "Mark the hcloud-csi LUKS-encrypted StorageClass as the default cluster StorageClass"
+  type        = bool
+  default     = false
+}
+
 variable "hcloud_ccm_args" {
   description = <<-EOT
     Extra command-line arguments for hcloud-cloud-controller-manager, merged into the Helm chart's `args` map.
@@ -400,6 +432,35 @@ variable "enable_talos_disk_encryption" {
   description = "Enable Talos LUKS2 system disk encryption (STATE and EPHEMERAL using nodeID key; only supported on fresh ISO/PXE installs, not pre-formatted hcloud snapshots)"
   type        = bool
   default     = false
+}
+
+variable "enable_talos_worker_ephemeral_encryption" {
+  description = "Enable LUKS2 encryption via VolumeConfig for Talos worker EPHEMERAL (/var) partition only (compatible with hcloud-*.raw.xz snapshots where EPHEMERAL is unformatted)"
+  type        = bool
+  default     = false
+}
+
+variable "talos_worker_ephemeral_encryption_key_provider" {
+  description = "Key provider for Talos worker EPHEMERAL LUKS2 encryption ('nodeID', 'kms', 'tpm', or 'static')"
+  type        = string
+  default     = "nodeID"
+  validation {
+    condition     = contains(["nodeID", "kms", "tpm", "static"], var.talos_worker_ephemeral_encryption_key_provider)
+    error_message = "talos_worker_ephemeral_encryption_key_provider must be one of 'nodeID', 'kms', 'tpm', or 'static'."
+  }
+}
+
+variable "talos_worker_ephemeral_encryption_kms_endpoint" {
+  description = "KMS endpoint URL (e.g., https://kms.example.com:4443) when talos_worker_ephemeral_encryption_key_provider = 'kms'"
+  type        = string
+  default     = ""
+}
+
+variable "talos_worker_ephemeral_encryption_passphrase" {
+  description = "Static passphrase when talos_worker_ephemeral_encryption_key_provider = 'static'"
+  type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "enable_kubespan" {
