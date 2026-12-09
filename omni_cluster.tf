@@ -683,8 +683,7 @@ locals {
     for group_name, _ in var.worker_groups : group_name => join("\n---\n", compact([
       try(data.omni_machine_join_config.karpenter[group_name].config, ""),
       local.omni_trusted_roots_doc,
-      local.omni_worker_nat_route_doc,
-      module.worker.ephemeral_volume_config_doc
+      local.omni_worker_nat_route_doc
     ]))
   }
 

@@ -85,8 +85,6 @@ resource "hcloud_server" "k8s_worker" {
     local.use_omni_provider ? join("\n---\n", compact([
       data.omni_machine_join_config.worker[each.key].config,
       local.omni_trusted_roots_doc,
-      module.worker.ephemeral_volume_config_doc,
-      lookup(module.worker.worker_volume_config_docs, each.key, ""),
       ])) : (
       local.use_external_omni ? join("\n---\n", compact([
         local.omni_siderolink_user_data,
