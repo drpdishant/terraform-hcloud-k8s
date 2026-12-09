@@ -688,7 +688,7 @@ locals {
     ]))
   }
 
-  omni_ephemeral_machine_sets = local.use_omni_provider && module.worker.ephemeral_volume_config_doc != "" ? merge(
+  omni_ephemeral_machine_sets = local.use_omni_provider && var.enable_talos_worker_ephemeral_encryption && !var.enable_talos_disk_encryption ? merge(
     length(local.worker_nodes) > 0 ? {
       workers = omni_machine_set.workers[0].id
     } : {},
@@ -711,14 +711,14 @@ resource "omni_config_patch" "worker_ephemeral_encryption" {
 }
 
 resource "omni_config_patch" "worker_user_volume" {
-  for_each = local.use_omni_provider ? module.worker.worker_volume_config_docs : {}
+  for_each = local.use_omni_provider ? { for k, w in local.worker_nodes : k => w if w.volume_size > 0 } : {}
 
   name    = "worker-${each.key}-user-volume"
   cluster = omni_cluster.this[0].name
   selector = {
     cluster_machine = omni_machine_wait.worker[each.key].machine_id
   }
-  data = each.value
+  data = module.worker.worker_volume_config_docs[each.key]
 }
 
 data "omni_machine_join_config" "karpenter" {
