@@ -52,6 +52,7 @@ module "worker" {
   talos_worker_ephemeral_encryption_key_provider = var.talos_worker_ephemeral_encryption_key_provider
   talos_worker_ephemeral_encryption_kms_endpoint = var.talos_worker_ephemeral_encryption_kms_endpoint
   talos_worker_ephemeral_encryption_passphrase   = var.talos_worker_ephemeral_encryption_passphrase
+  talos_logging_destinations                     = var.talos_logging_destinations
   enable_kubespan                                = var.enable_kubespan
   kubespan_mtu                                   = var.kubespan_mtu
   kubespan_advertise_kubernetes_networks         = var.kubespan_advertise_kubernetes_networks

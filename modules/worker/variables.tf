@@ -145,6 +145,15 @@ variable "talos_worker_ephemeral_encryption_passphrase" {
   sensitive   = true
 }
 
+variable "talos_logging_destinations" {
+  description = "Optional Talos machine.logging.destinations entries for streaming Talos OS logs"
+  type = list(object({
+    endpoint = string
+    format   = optional(string, "json_lines")
+  }))
+  default = []
+}
+
 variable "enable_kubespan" {
   description = "Enable Talos KubeSpan WireGuard mesh and cluster discovery"
   type        = bool

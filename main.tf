@@ -129,6 +129,8 @@ module "talos" {
   subnetwork_cidr                        = var.subnetwork_cidr
   enable_hcloud_ccm                      = var.enable_hcloud_ccm
   enable_talos_disk_encryption           = var.enable_talos_disk_encryption
+  enable_talos_kube_audit                = var.enable_talos_kube_audit
+  talos_logging_destinations             = var.talos_logging_destinations
   enable_cp_nat_gateway                  = var.enable_nat_gateway && var.nat_gateway_mode == "control_plane"
   enable_kubespan                        = var.enable_kubespan
   kubespan_mtu                           = var.kubespan_mtu

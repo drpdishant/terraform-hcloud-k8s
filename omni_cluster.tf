@@ -252,6 +252,81 @@ resource "omni_config_patch" "node_tuning" {
   ])
 }
 
+resource "omni_config_patch" "kube_audit" {
+  count = local.use_omni_provider && var.enable_talos_kube_audit ? 1 : 0
+
+  name    = "hcloud-kube-audit"
+  cluster = omni_cluster.this[0].name
+  selector = {
+    machine_set = omni_machine_set.controlplane[0].id
+  }
+  data = yamlencode({
+    cluster = {
+      apiServer = {
+        auditPolicy = {
+          apiVersion = "audit.k8s.io/v1"
+          kind       = "Policy"
+          omitStages = ["RequestReceived"]
+          rules = [
+            {
+              level = "None"
+              verbs = ["get", "list", "watch"]
+            },
+            {
+              level = "None"
+              resources = [
+                { group = "coordination.k8s.io", resources = ["leases"] },
+                { group = "", resources = ["events"] },
+              ]
+            },
+            {
+              level = "Metadata"
+              resources = [
+                { group = "", resources = ["secrets", "configmaps", "serviceaccounts/token"] },
+                { group = "authentication.k8s.io", resources = ["tokenreviews"] },
+              ]
+            },
+            {
+              level = "RequestResponse"
+              verbs = ["create", "update", "patch", "delete"]
+              resources = [
+                { group = "", resources = ["pods", "pods/exec", "pods/portforward", "pods/attach", "serviceaccounts"] },
+                { group = "apps", resources = ["deployments", "daemonsets", "statefulsets"] },
+                { group = "rbac.authorization.k8s.io", resources = ["roles", "rolebindings", "clusterroles", "clusterrolebindings"] },
+                { group = "apiextensions.k8s.io", resources = ["customresourcedefinitions"] },
+                { group = "admissionregistration.k8s.io", resources = ["validatingwebhookconfigurations", "mutatingwebhookconfigurations"] },
+              ]
+            },
+            {
+              level = "Metadata"
+              verbs = ["create", "update", "patch", "delete", "deletecollection"]
+            },
+          ]
+        }
+      }
+    }
+  })
+}
+
+resource "omni_config_patch" "talos_logging" {
+  count = local.use_omni_provider && length(var.talos_logging_destinations) > 0 ? 1 : 0
+
+  name    = "hcloud-talos-logging"
+  cluster = omni_cluster.this[0].name
+  data = yamlencode({
+    machine = {
+      logging = {
+        destinations = [
+          for d in var.talos_logging_destinations : {
+            endpoint = d.endpoint
+            format   = d.format
+          }
+        ]
+      }
+    }
+  })
+}
+
 resource "omni_machine_set" "controlplane" {
   count = local.use_omni_provider ? 1 : 0
 
@@ -419,6 +494,8 @@ resource "omni_cluster_wait" "this" {
     omni_config_patch.kubespan,
     omni_config_patch.cilium_cni,
     omni_config_patch.node_tuning,
+    omni_config_patch.kube_audit,
+    omni_config_patch.talos_logging,
     omni_config_patch.robot,
     omni_config_patch.worker_ephemeral_encryption,
     omni_config_patch.worker_user_volume,

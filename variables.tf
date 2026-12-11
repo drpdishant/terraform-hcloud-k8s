@@ -463,6 +463,21 @@ variable "talos_worker_ephemeral_encryption_passphrase" {
   sensitive   = true
 }
 
+variable "enable_talos_kube_audit" {
+  description = "Enable Kubernetes API server audit logging (/var/log/audit/kube/kube-apiserver.log) on Talos control-plane nodes"
+  type        = bool
+  default     = false
+}
+
+variable "talos_logging_destinations" {
+  description = "Optional Talos machine.logging.destinations entries (e.g., [{ endpoint = \"tcp://wazuh-forwarder.monitoring.svc.cluster.local:5044\", format = \"json_lines\" }])"
+  type = list(object({
+    endpoint = string
+    format   = optional(string, "json_lines")
+  }))
+  default = []
+}
+
 variable "enable_kubespan" {
   description = "Enable Talos KubeSpan WireGuard mesh (UDP 51820) and cluster discovery across nodes"
   type        = bool

@@ -219,6 +219,16 @@ data "talos_machine_configuration" "worker" {
                 keys     = [{ nodeID = {}, slot = 0 }]
               }
             }
+          } : {},
+          length(var.talos_logging_destinations) > 0 ? {
+            logging = {
+              destinations = [
+                for d in var.talos_logging_destinations : {
+                  endpoint = d.endpoint
+                  format   = d.format
+                }
+              ]
+            }
           } : {}
         )
         cluster = var.enable_hcloud_ccm ? {

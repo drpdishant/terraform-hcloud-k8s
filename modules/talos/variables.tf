@@ -78,6 +78,21 @@ variable "enable_talos_disk_encryption" {
   default     = false
 }
 
+variable "enable_talos_kube_audit" {
+  description = "Enable Kubernetes API server audit logging (/var/log/audit/kube/kube-apiserver.log) on Talos control-plane nodes"
+  type        = bool
+  default     = false
+}
+
+variable "talos_logging_destinations" {
+  description = "Optional Talos machine.logging.destinations entries for streaming Talos OS logs"
+  type = list(object({
+    endpoint = string
+    format   = optional(string, "json_lines")
+  }))
+  default = []
+}
+
 variable "enable_cp_nat_gateway" {
   description = "Enable IPv4 forwarding sysctl on Talos control plane nodes so they can act as NAT gateways"
   type        = bool

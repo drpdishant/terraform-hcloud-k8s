@@ -83,13 +83,69 @@ data "talos_machine_configuration" "controlplane" {
                 keys     = [{ nodeID = {}, slot = 0 }]
               }
             }
+          } : {},
+          length(var.talos_logging_destinations) > 0 ? {
+            logging = {
+              destinations = [
+                for d in var.talos_logging_destinations : {
+                  endpoint = d.endpoint
+                  format   = d.format
+                }
+              ]
+            }
           } : {}
         )
-        cluster = var.enable_hcloud_ccm ? {
-          externalCloudProvider = {
-            enabled = true
-          }
-        } : {}
+        cluster = merge(
+          var.enable_hcloud_ccm ? {
+            externalCloudProvider = {
+              enabled = true
+            }
+          } : {},
+          var.enable_talos_kube_audit ? {
+            apiServer = {
+              auditPolicy = {
+                apiVersion = "audit.k8s.io/v1"
+                kind       = "Policy"
+                omitStages = ["RequestReceived"]
+                rules = [
+                  {
+                    level = "None"
+                    verbs = ["get", "list", "watch"]
+                  },
+                  {
+                    level = "None"
+                    resources = [
+                      { group = "coordination.k8s.io", resources = ["leases"] },
+                      { group = "", resources = ["events"] },
+                    ]
+                  },
+                  {
+                    level = "Metadata"
+                    resources = [
+                      { group = "", resources = ["secrets", "configmaps", "serviceaccounts/token"] },
+                      { group = "authentication.k8s.io", resources = ["tokenreviews"] },
+                    ]
+                  },
+                  {
+                    level = "RequestResponse"
+                    verbs = ["create", "update", "patch", "delete"]
+                    resources = [
+                      { group = "", resources = ["pods", "pods/exec", "pods/portforward", "pods/attach", "serviceaccounts"] },
+                      { group = "apps", resources = ["deployments", "daemonsets", "statefulsets"] },
+                      { group = "rbac.authorization.k8s.io", resources = ["roles", "rolebindings", "clusterroles", "clusterrolebindings"] },
+                      { group = "apiextensions.k8s.io", resources = ["customresourcedefinitions"] },
+                      { group = "admissionregistration.k8s.io", resources = ["validatingwebhookconfigurations", "mutatingwebhookconfigurations"] },
+                    ]
+                  },
+                  {
+                    level = "Metadata"
+                    verbs = ["create", "update", "patch", "delete", "deletecollection"]
+                  },
+                ]
+              }
+            }
+          } : {}
+        )
       }
     )),
     yamlencode(merge(
