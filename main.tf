@@ -173,7 +173,7 @@ resource "imager_image" "talos" {
   image_url    = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/hcloud-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}.raw.xz"
   architecture = startswith(var.server_type, "cax") ? "arm" : "x86"
   location     = var.location
-  server_type  = var.server_type
+  server_type  = startswith(var.server_type, "cax") ? "cax11" : "cpx11"
   description  = "talos-${var.talos_version}-${startswith(var.server_type, "cax") ? "arm64" : "amd64"}"
   labels = {
     os        = "talos"
