@@ -1,0 +1,29 @@
+# Companion Kubernetes RBAC for Omni AccessPolicy impersonated groups
+# Apply to target clusters: kubectl apply -f docs/examples/k8s-omni-rbac.yaml
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: omni-k8s-readonly
+subjects:
+  - kind: Group
+    name: k8s-readonly
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: view
+  apiGroup: rbac.authorization.k8s.io
+---
+# Adjust to a namespaced RoleBinding if prod CI should only deploy to specific namespaces
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: omni-ci-prod-deployer
+subjects:
+  - kind: Group
+    name: ci-prod-deployer
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: edit
+  apiGroup: rbac.authorization.k8s.io

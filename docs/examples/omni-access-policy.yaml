@@ -1,0 +1,162 @@
+# Sidero Omni AccessPolicy (singleton resource: id=access-policy)
+# Apply with: omnictl apply -f docs/examples/omni-access-policy.yaml
+#
+# Important:
+#   - ACLs are additive only. Assign users/service accounts a base Omni role of
+#     "None" (CLI/kubectl only) or "Reader" (UI read-only) so these rules scope
+#     their effective access per cluster.
+#   - Pair custom Kubernetes impersonation groups ("k8s-readonly", "ci-prod-deployer")
+#     with the RBAC bindings in docs/examples/k8s-omni-rbac.yaml.
+metadata:
+  namespace: default
+  type: AccessPolicies.omni.sidero.dev
+  id: access-policy
+spec:
+  usergroups:
+    devs:
+      users:
+        - name: dev1@example.com
+        # - match: "*@dev.example.com"
+        # - labelselectors:
+        #     - "saml.omni.sidero.dev/role/developers="
+    readonly:
+      users:
+        - name: viewer@example.com
+    ci-dev:
+      users:
+        - name: ci-dev@serviceaccount.omni.sidero.dev
+    ci-prod:
+      users:
+        - name: ci-prod@serviceaccount.omni.sidero.dev
+
+  clustergroups:
+    dev-clusters:
+      clusters:
+        - match: "dev-*"
+        - match: "*-dev"
+        - name: ortum-talos
+    prod-clusters:
+      clusters:
+        - match: "prod-*"
+        - match: "*-prod"
+
+  rules:
+    # Developers: Operator + cluster-admin on dev clusters
+    - users:
+        - group/devs
+      clusters:
+        - group/dev-clusters
+      role: Operator
+      kubernetes:
+        impersonate:
+          groups:
+            - system:masters
+
+    # Developers: Read-only on prod clusters
+    - users:
+        - group/devs
+      clusters:
+        - group/prod-clusters
+      role: Reader
+      kubernetes:
+        impersonate:
+          groups:
+            - k8s-readonly
+
+    # Read-Only users: Reader + k8s-readonly on both dev and prod
+    - users:
+        - group/readonly
+      clusters:
+        - group/dev-clusters
+        - group/prod-clusters
+      role: Reader
+      kubernetes:
+        impersonate:
+          groups:
+            - k8s-readonly
+
+    # CI (Dev): Operator + full deploy access on dev clusters
+    - users:
+        - group/ci-dev
+      clusters:
+        - group/dev-clusters
+      role: Operator
+      kubernetes:
+        impersonate:
+          groups:
+            - system:masters
+
+    # CI (Prod): Reader in Omni (cannot mutate Talos/cluster) + scoped K8s deployer group
+    - users:
+        - group/ci-prod
+      clusters:
+        - group/prod-clusters
+      role: Reader
+      kubernetes:
+        impersonate:
+          groups:
+            - ci-prod-deployer
+
+  tests:
+    - name: dev-on-dev
+      user:
+        name: dev1@example.com
+      cluster:
+        name: dev-app
+      expected:
+        role: Operator
+        kubernetes:
+          impersonate:
+            groups:
+              - system:masters
+    - name: dev-on-prod
+      user:
+        name: dev1@example.com
+      cluster:
+        name: prod-app
+      expected:
+        role: Reader
+        kubernetes:
+          impersonate:
+            groups:
+              - k8s-readonly
+    - name: readonly-on-prod
+      user:
+        name: viewer@example.com
+      cluster:
+        name: prod-app
+      expected:
+        role: Reader
+        kubernetes:
+          impersonate:
+            groups:
+              - k8s-readonly
+    - name: ci-dev-on-dev
+      user:
+        name: ci-dev@serviceaccount.omni.sidero.dev
+      cluster:
+        name: dev-app
+      expected:
+        role: Operator
+        kubernetes:
+          impersonate:
+            groups:
+              - system:masters
+    - name: ci-prod-on-prod
+      user:
+        name: ci-prod@serviceaccount.omni.sidero.dev
+      cluster:
+        name: prod-app
+      expected:
+        role: Reader
+        kubernetes:
+          impersonate:
+            groups:
+              - ci-prod-deployer
+    - name: ci-prod-denied-on-dev
+      user:
+        name: ci-prod@serviceaccount.omni.sidero.dev
+      cluster:
+        name: dev-app
+      expected:
+        role: None
