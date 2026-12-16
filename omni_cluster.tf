@@ -566,7 +566,7 @@ resource "omni_kubernetes_manifest" "hcloud_ccm" {
       type = "Opaque"
       stringData = merge(
         {
-          token   = var.hcloud_token
+          token   = coalesce(var.karpenter_hcloud_token, var.hcloud_token)
           network = tostring(hcloud_network.k8s_net.id)
         },
         local.hcloud_ccm_robot_enabled ? {

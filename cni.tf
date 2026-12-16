@@ -73,7 +73,7 @@ resource "null_resource" "cilium" {
       ENABLE_HCLOUD_CCM                  = var.enable_hcloud_ccm ? "true" : "false"
       ENABLE_HCLOUD_CSI_ENCRYPTION       = var.enable_hcloud_csi_encryption ? "true" : "false"
       HCLOUD_CSI_ENCRYPTION_MANIFEST_B64 = base64encode(local.hcloud_csi_encryption_manifest)
-      HCLOUD_TOKEN_VAL                   = var.hcloud_token
+      HCLOUD_TOKEN_VAL                   = coalesce(var.karpenter_hcloud_token, var.hcloud_token)
       HCLOUD_NETWORK_ID                  = tostring(hcloud_network.k8s_net.id)
       KUBECONFIG_RAW                     = var.k8s_distro == "talos" ? talos_cluster_kubeconfig.this[0].kubeconfig_raw : ""
       SSH_PRIV_KEY                       = var.ssh_public_key == "" ? tls_private_key.cluster_ssh[0].private_key_pem : ""

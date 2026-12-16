@@ -53,7 +53,7 @@ resource "null_resource" "worker_autoscaler" {
     network_id         = tostring(hcloud_network.k8s_net.id)
     firewall_id        = tostring(hcloud_firewall.k8s_fw.id)
     ssh_key_id         = tostring(hcloud_ssh_key.main.id)
-    hcloud_token       = var.hcloud_token
+    hcloud_token       = coalesce(var.karpenter_hcloud_token, var.hcloud_token)
   }
 
   provisioner "local-exec" {
@@ -62,7 +62,7 @@ resource "null_resource" "worker_autoscaler" {
       K8S_DISTRO         = var.k8s_distro
       CP_IP              = hcloud_server.k8s_server[0].ipv4_address
       LB_IP              = hcloud_load_balancer.k8s_lb[0].ipv4
-      HCLOUD_TOKEN_VAL   = var.hcloud_token
+      HCLOUD_TOKEN_VAL   = coalesce(var.karpenter_hcloud_token, var.hcloud_token)
       CLUSTER_CONFIG_B64 = base64encode(local.autoscaler_cluster_config)
       CA_IMAGE           = "registry.k8s.io/autoscaling/cluster-autoscaler:${var.cluster_autoscaler_version}"
       HCLOUD_NETWORK_ID  = tostring(hcloud_network.k8s_net.id)
