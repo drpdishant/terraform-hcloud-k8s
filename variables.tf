@@ -4,6 +4,13 @@ variable "hcloud_token" {
   sensitive   = true
 }
 
+variable "karpenter_hcloud_token" {
+  description = "Optional separate Hetzner Cloud API token for Karpenter (falls back to hcloud_token if null)"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "location" {
   description = "Hetzner Cloud datacenter location (e.g., nbg1, fsn1, hel1)"
   type        = string

@@ -348,7 +348,7 @@ module "karpenter_worker" {
   source = "./modules/karpenter-worker"
 
   cluster_name                  = local.cluster_prefix
-  hcloud_token                  = var.hcloud_token
+  hcloud_token                  = coalesce(var.karpenter_hcloud_token, var.hcloud_token)
   k8s_distro                    = var.k8s_distro
   talos_version                 = var.talos_version
   talos_schematic_id            = var.talos_image == "" ? var.talos_schematic_id : ""
